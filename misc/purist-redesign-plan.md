@@ -104,6 +104,14 @@ from the two settings, so the two can't disagree with a third copy.
 `purist-mode-auto.service` is still *activating*: it is waiting for the Host and for chronyd.
 This replaces the uptime guess in `_pending_boot_state()`.
 
+An explicit choice ends the pending phase. Selecting a preset while `purist-mode-auto.service`
+is still activating stops that service before applying the preset, so it cannot switch
+Host-only on afterwards, and the panel shows the chosen preset instead of "finishing startup".
+Today's guess gets this wrong (seen on host2, 2026-10-14). It is set aside only while a
+transition is in flight, so after a successful Standard click the next poll showed "Purist"
+again until 150 s of uptime had passed. It also reads the auto-start flag as it is now, not as
+it was at boot: auto-start had been switched on after boot, so Purist was never coming.
+
 | Actual state | Panel shows |
 |---|---|
 | Matches a preset | **Super Purist** |
@@ -322,11 +330,13 @@ when only one end has been upgraded.
   * Web UI: the read-only panel (§4.3), and `_answer_is_complete()` doesn't accept `pending`.
     The mode name is today's, worked out by today's code from the saved status.
     `_pending_boot_state()`'s uptime guess is replaced by `host_only: pending`, and deleted.
+  * Web UI: any mode selection while `host_only` is `pending` stops
+    `purist-mode-auto.service` first, so the boot cannot override the choice (§3.4).
   * `/api/link` gains `preset`, `host_only` and `host_only_as_of`.
 * **Depends on:** Phase 1 for the JSON fields only.
 * **Mixed versions:** new Web UI with an old Target (no `host_only`): the answer is saved as
   today, the panel shows it with its "as of" time, and "finishing startup" is never shown.
-* **Tests:** §6.3 #10, #12. Unit tests for `_answer_is_complete()` with each `host_only` value.
+* **Tests:** §6.3 #10, #12, #16. Unit tests for `_answer_is_complete()` with each `host_only` value.
 
 ### Phase 3: The Host owns the link speed
 * **Value:** fixes the first three rows of §1. The link can no longer be left at the wrong speed
@@ -447,6 +457,7 @@ The Phase column says which phase first has to pass the scenario. Every later ph
 | 13 | 3 | Upgraded Host, Target not yet re-run through Appendix 8; select Standard | link at 100; drift reported, naming the Target and Appendix 8; re-running Appendix 8 on the Target brings the link to 1000 without touching the Host |
 | 14 | 3 | Upgrade a Host that has `super_purist.flag`; then run the migration again | `/etc/diretta/link` reads `10`, the flag is gone, the link stays at 10 Mb/s through a reboot; the second run changes nothing |
 | 15 | 6 | Follow the guide from Appendix 3 to Appendix 9 with no extra steps | the Target stays on the Internet throughout, and every QA script passes |
+| 16 | 2 | Boot in Purist; select Standard while the Target is still finishing startup | **Standard** at once and on every later poll; Host-only never switches on afterwards |
 
 ### 6.4 Link endpoint (`/api/link`)
 Written against an injected clock and a stubbed `get_link_info`, so no timing runs for real:
