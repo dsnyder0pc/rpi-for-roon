@@ -20,6 +20,7 @@ behaviour nobody can predict:
 | A beta user read green **Disable** as "disabled" | The button's colour shows the state but its label shows the action |
 | A user wants to switch modes without installing the Web UI | The Super Purist flag, the Host link mask and CycleTime are Web UI-only |
 | A user asked why Standard isn't 1 Gb/s, since it's for maintenance | Standard's speed is tied to Purist's through Appendix 8 |
+| In Purist the Target still reaches the Internet by IP: `ping 1.1.1.1` succeeds (office pair, Nov 1) | Since `7f15ff9` (May 25) Purist adds `blackhole default metric 10` as a "high-priority" route, but the lower metric wins, and the gateway route from `end0.network` has metric 0. DNS is off too, so every by-name test fails and the Target looked isolated; nothing tests by IP |
 
 The logic has grown to cover these cases one at a time: `_pending_boot_state()`, a 30-second
 settling window, stale-flag reconciliation, and clamps on both ends of the link. The goal is a
@@ -133,7 +134,7 @@ wrapper call them.
 
 | New | Replaces | Does |
 |---|---|---|
-| `/usr/local/lib/pm-lib.sh` (from `scripts/pm-lib.sh`) | the body of `purist-mode` | a Bash library, sourced and never executed: `activate_mode()` and `revert_mode()` move here from `purist-mode` unchanged, plus a `host_only_state()` that reports `on`/`off`/`pending` for `pm-get-status` |
+| `/usr/local/lib/pm-lib.sh` (from `scripts/pm-lib.sh`) | the body of `purist-mode` | a Bash library, sourced and never executed: `activate_mode()` and `revert_mode()` move here from `purist-mode` as Phase 0 left them, plus a `host_only_state()` that reports `on`/`off`/`pending` for `pm-get-status` |
 | `pm-host-only on\|off\|enforce` | `pm-toggle-mode` | sources `pm-lib.sh` and calls into it |
 | `pm-host-only-boot on\|off` | `pm-toggle-auto` | enables or disables `purist-mode-auto.service` |
 | `pm-get-status` | same | adds `host_only: on/off/pending`, `host_only_at_boot`, `api` (version) |
@@ -307,6 +308,34 @@ later phase. Re-running a whole appendix stays the upgrade path.
 **Mixed versions.** Hosts and Targets are upgraded separately, so each phase says what happens
 when only one end has been upgraded.
 
+### Phase 0: Host-only blocks the route again
+* **Value:** fixes the last row of §1, a regression that is live on `main`: Purist and Super
+  Purist promise a Target that cannot reach beyond the Host, and since `7f15ff9` it can. It
+  stands alone and needs none of the redesign, so it can go to `main` ahead of Phase 1.
+* **First, on hardware** (an hour, no code): find which fix survives what the Target actually
+  does. On a Target in Purist, after each of a link-speed change (100 ↔ 10), `networkctl
+  reload`, and a cable pull and replug, does `ip route` still send `1.1.1.1` to the blackhole?
+  The candidates, in order of preference:
+  1. `ip route replace blackhole default` with no metric. It replaces the metric-0 gateway route
+     in place. The risk is `systemd-networkd` writing its gateway back over it when the link
+     returns. The `--enforce` path the Web UI runs after its own link changes would restore the
+     blackhole, but a cable replug has no such hook.
+  2. Give the gateway a metric in `end0.network` (`[Route]` with `Gateway=172.20.0.1` and
+     `Metric=1024`), so the existing metric-10 blackhole wins without a race. It holds whatever
+     networkd does, but it edits every Target's network file: §5 of the guide, Appendix 9's
+     rewrite of `end0.network`, and a QA check.
+  3. Delete the default route, as before `7f15ff9`. Rejected: that commit left it because
+     networkd brought the route back after a link-speed change.
+* **Scope:** `scripts/purist-mode`: activate, `--enforce` and revert, with revert deleting the
+  blackhole whatever its metric, so a Target moving from the old script to the new one can still
+  leave Purist. The "high-priority blackhole route" message and its example in Appendix 3 (and
+  the translations) say what the route actually does. A Target QA check that fails if Purist is
+  active and `ip route get 1.1.1.1` is not a blackhole. That is the test by IP that would have
+  caught this.
+* **Depends on:** nothing. The Target alone; the Host and the Web UI are untouched.
+* **Mixed versions:** none. Only the Target changes, and its `pm-*` interface stays the same.
+* **Tests:** §6.3 #17, on both Target boards, after each of the hardware steps above.
+
 ### Phase 1: Link data as JSON
 * **Value:** Home Assistant and other long-running dashboards can show the Point-to-Point Link
   panel's data (beta feedback). Nothing today offers this.
@@ -458,6 +487,7 @@ The Phase column says which phase first has to pass the scenario. Every later ph
 | 14 | 3 | Upgrade a Host that has `super_purist.flag`; then run the migration again | `/etc/diretta/link` reads `10`, the flag is gone, the link stays at 10 Mb/s through a reboot; the second run changes nothing |
 | 15 | 6 | Follow the guide from Appendix 3 to Appendix 9 with no extra steps | the Target stays on the Internet throughout, and every QA script passes |
 | 16 | 2 | Boot in Purist; select Standard while the Target is still finishing startup | **Standard** at once and on every later poll; Host-only never switches on afterwards |
+| 17 | 0 | Purist, then Super Purist (a link-speed change), then a cable pull and replug; from the Target each time, `ping -c1 -W2 1.1.1.1` and `ping -c1 172.20.0.1` | 1.1.1.1 unreachable and the Host reachable in every state, and music keeps playing; after Standard, 1.1.1.1 is reachable again |
 
 ### 6.4 Link endpoint (`/api/link`)
 Written against an injected clock and a stubbed `get_link_info`, so no timing runs for real:
@@ -479,6 +509,9 @@ Written against an injected clock and a stubbed `get_link_info`, so no timing ru
 * One implementation for the CLI and the Web UI.
 
 ## 8. Open questions
+
+0. **Which blackhole fix (Phase 0).** Settled by Phase 0's hardware check, not by argument:
+   whichever candidate keeps #17 passing through a cable replug without the Web UI.
 
 1. ~~**Host command name.**~~ Decided 2026-09-26: `purist-mode` on the Host (§4.2).
 2. **Store location.** `/etc/diretta/link`, or next to the Web UI's files? It has to exist without
