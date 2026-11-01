@@ -529,3 +529,22 @@ Written against an injected clock and a stubbed `get_link_info`, so no timing ru
    into Standard. Proposal: Appendix 3 leaves the system in **Standard**, and choosing a preset
    becomes the last step of the build (after Appendix 9). That makes the author's habit the
    documented path and matches the images.
+7. **Hosts that don't use the ALSA bridge.** Raised 2026-11-01 while testing slim2diretta (a
+   Slimproto player that links the Diretta Host SDK and replaces Roon Bridge + `syncAlsa`) on the
+   office pair. The author has not decided to support it; the question is whether the Point-to-
+   Point Link panel and `/api/link` should still read correctly for such a Host. What broke:
+   * **No current PCM rate.** The live format comes from the Host's ALSA bridge card, which
+     slim2diretta never opens. Home never contacts the Target (only the Purist tab may SSH to it),
+     so the Target's `hw_params` is out. The link itself can answer: the audio byte rate maps to
+     a format (the table `analyze_benchmark.py` uses), but only once sample width is known, since
+     Roon sends Squeezebox players 24-bit and RAAT 32-bit, and some 24- and 32-bit rates collide.
+     DoP arrives as 24-bit PCM at 176.4 kHz and would read as PCM.
+   * **Elected cycle read 1829 µs against 1800.** The raw counters gave 1799.2 µs; the panel's
+     remembered clean frame had latched about 1956 B against a true 1924.5 B, apparently from the
+     larger frames at stream start, and only falls on a large drop. Same family as the deferred
+     elected-cycle false red after a track-change burst; any fix there should cover this too.
+   * Frame size and link use read correctly.
+   If supported, it also needs slim2diretta's options derived from `setting.inf` (CycleTime,
+   InfoCycle, FlexCycle→`fixauto`, ThredMode, CpuSend, CpuOther) and its real-time priority at
+   10, not the menu's 80: at FIFO 80 it starved core 2 and deadlocked the Host when TCP crossed
+   the link during playback. Study data: `~/slim2diretta-study/`.
