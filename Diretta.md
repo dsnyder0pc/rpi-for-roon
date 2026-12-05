@@ -2715,7 +2715,7 @@ With the real-time kernel optimizations in place, the Diretta Host can now handl
     CycleTime=514
     CyclePrio=0
     CycleMinTime=
-    Debug=disable
+    Debug=nolog
     DebugTarget=disable
     periodMax=64
     periodMin=16
