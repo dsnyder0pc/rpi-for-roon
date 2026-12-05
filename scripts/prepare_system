@@ -113,10 +113,14 @@ echo "------------------------------------------------"
 
 # Step 4: Extract Diretta Target Information
 echo "🔗 Extracting Diretta Target Information..."
-DIRETTA_APP="/opt/diretta-alsa-target/diretta_app_activate"
+# diretta_app_buy is what the AudioLinux License menu runs. diretta_app_activate
+# still exists, but its app-buy-old link now answers "it is Old request".
+DIRETTA_APP="/opt/diretta-alsa-target/diretta_app_buy"
 if [ -f "$DIRETTA_APP" ]; then
     echo "   - Found Diretta application, generating link..."
-    ACTIVATION_URL=$($DIRETTA_APP)
+    # "<iface> <mac> <url>" when unlicensed, "<iface> <mac> valid <hash>" when not.
+    DIRETTA_REPORT=$($DIRETTA_APP)
+    read -r _ _ ACTIVATION_URL _ <<< "$DIRETTA_REPORT"
     HASH_ID=$(echo "$ACTIVATION_URL" | sed -n 's/.*hash=\([^&]*\).*/\1/p')
 
     if [ -n "$HASH_ID" ]; then
@@ -134,7 +138,7 @@ if [ -f "$DIRETTA_APP" ]; then
         echo "================================================"
         echo -e "${RED_BOLD}   !!! THIS TARGET IS ALREADY LICENSED !!!${NC}"
         echo "================================================"
-        echo "Diretta reports: $ACTIVATION_URL"
+        echo "Diretta reports: $DIRETTA_REPORT"
         echo "There is no purchase link to record."
         echo "================================================"
     fi
@@ -269,7 +273,7 @@ if [ -d "/opt/diretta-alsa" ]; then
         # value Diretta's automatic target profile elects the cycle instead,
         # silently ignoring the values below.
         update_config_key "$HOST_CONF" "TargetProfileLimitTime" "0"
-        update_config_key "$HOST_CONF" "FlexCycle" "enable"
+        update_config_key "$HOST_CONF" "FlexCycle" "disable"
         update_config_key "$HOST_CONF" "InfoCycle" "150000"
         update_config_key "$HOST_CONF" "CycleTime" "1500"
     else

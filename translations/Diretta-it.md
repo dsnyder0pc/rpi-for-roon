@@ -9,7 +9,7 @@ Il **Diretta Host** si collegherà alla rete principale (per accedere al server 
 L'obiettivo è mantenere questa guida compatibile con il link di download ufficiale di AudioLinux attualmente fornito da Piero.
 
 **Validazione attuale:**
-Queste istruzioni sono state testate l'ultima volta con **AudioLinux V5** (Immagine: `audiolinux_pi4-pi5_530`, Versione Menu: `544`).
+Queste istruzioni sono state testate l'ultima volta con **AudioLinux V5** (Immagine: `audiolinux_pi4-pi5_540`, Versione Menu: `558`).
 
 **Nota sugli aggiornamenti:**
 Poiché AudioLinux è basato su Arch (una rolling release), una nuova installazione scaricherà sempre l'ultima versione assoluta del software. Una volta che il sistema è configurato e funzionante, avete due scelte:
@@ -54,7 +54,7 @@ Questo progetto evolve la configurazione a due telai raccomandata da Roon in un 
 La superiorità di questo design deriva da due componenti software chiave in esecuzione sui dispositivi Raspberry Pi:
 
 * **AudioLinux**: Si tratta di un sistema operativo in tempo reale sviluppato appositamente per l'uso audiofilo. A differenza di un OS generico, è ottimizzato per ridurre al minimo le latenze del processore e il "jitter" di sistema, fornendo una base stabile e a basso rumore per il nostro endpoint.
-* **Diretta**: Questo protocollo rivoluzionario è l'ingrediente segreto che risolve il problema alla radice. Riconosce che le fluttuazioni nel carico di elaborazione dell'endpoint generano rumore elettrico a bassa frequenza che può eludere il filtraggio interno del DAC (definito dal suo Power Supply Rejection Ratio, o PSRR) e degradare sottilmente le prestazioni analogiche. Per combattere questo fenomeno, Diretta utilizza il modello "Host-Target", in cui l'Host invia i dati in un flusso continuo e sincronizzato di pacchetti piccoli ed equamente distanziati. Questo "bilancia" il carico di elaborazione sul dispositivo Target, stabilizzando il suo consumo di corrente e riducendo al minimo la generazione di questo dannoso rumore elettrico.
+* **Diretta**: Questo protocollo cambia il modo in cui l'audio raggiunge il dispositivo collegato al vostro DAC. I protocolli standard come RAAT di Roon trasmettono l'audio a raffiche: a 96 kHz, una raffica di 62 kB arriva in circa mezzo millisecondo, seguita da 50-100 ms di silenzio. Nel modello "Host-Target" di Diretta, l'Host invia un piccolo pacchetto a intervalli fissi, all'incirca ogni millisecondo, così che il Target svolga una quantità di lavoro piccola e costante invece di alternare inattività e raffiche intense. Il progettista di Diretta spiega perché questo conta in termini di corrente anziché di tensione: filtri e regolatori mantengono stabile la tensione di un'alimentazione, ma la corrente assorbita da un processore al lavoro continua a variare con il carico, a frequenze nella banda audio, e scorre attraverso tutto ciò che condivide con i circuiti audio. Uniformare il carico di lavoro uniforma quella corrente. In questa configurazione il Target è un computer separato, quindi le sue variazioni di corrente possono raggiungere il vostro DAC solo attraverso i percorsi che l'isolamento galvanico riduce ma non può bloccare del tutto; per questo il resto della guida mira a mantenere il Target silenzioso.
 
 La combinazione dell'isolamento galvanico fisico del collegamento Ethernet point-to-point e l'eliminazione del rumore di elaborazione fornita dal protocollo Diretta crea un percorso di segnale estremamente pulito verso il DAC, in grado di superare soluzioni che costano svariate migliaia di euro.
 
@@ -187,7 +187,7 @@ Di seguito viene fornito un elenco completo dei materiali. Sebbene sia possibile
 
 Dopo la scrittura dell'immagine, è necessario configurare singolarmente ciascun Raspberry Pi per evitare conflitti di rete.
 
-La distinta dei materiali di questa guida usa un Raspberry Pi 5 sia per il Diretta Target (il dispositivo collegato al DAC) sia per il Diretta Host, ma i due ruoli sono indipendenti dall'hardware: Pi 4 verso Pi 4, Pi 4 verso Pi 5, Pi 5 verso Pi 4 e Pi 5 verso Pi 5 sono tutti supportati allo stesso modo, e ogni combinazione raggiunge lo stesso collegamento a MTU 10222. L'unica differenza è che un Pi 4 come Target rinuncia all'orientamento degli interrupt USB dell'[**Appendice 7**](#20-appendix-7-optional-irq-and-thread-optimizations), che gli interrupt fissati via hardware di quella scheda non consentono. I Compute Module non sono stati provati. Configurerete prima l'Host.
+La distinta dei materiali di questa guida usa un Raspberry Pi 5 sia per il Diretta Target (il dispositivo collegato al DAC) sia per il Diretta Host, ma i due ruoli sono indipendenti dall'hardware: Pi 4 verso Pi 4, Pi 4 verso Pi 5, Pi 5 verso Pi 4 e Pi 5 verso Pi 5 sono tutti supportati allo stesso modo, e ogni combinazione raggiunge lo stesso collegamento a MTU 10222. L'unica differenza riguarda l'[**Appendice 7**](#20-appendix-7-optional-irq-and-thread-optimizations): su un Pi 4 come Target sposta l'elaborazione USB sui core audio, ma l'interrupt USB vero e proprio resta sul core 0, perché l'hardware di quella scheda non ne consente lo spostamento. I Compute Module non sono stati provati. Configurerete prima l'Host.
 
 > **AVVERTIMENTO CRITICO:** Poiché entrambi i dispositivi vengono inizializzati con la stessa identica immagine, avranno valori di `machine-id` identici. Se accendete entrambi i dispositivi contemporaneamente mentre sono collegati alla stessa LAN, il vostro server DHCP assegnerà probabilmente loro lo stesso indirizzo IP, causando un conflitto di rete.
 >
@@ -872,7 +872,7 @@ sudo sync && sudo reboot
     curl -fsSL https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/setup_diretta_compiler.sh | sudo bash
     ```
 4.  Eseguite `menu`.
-5.  Selezionate **AUDIO extra menu**.
+5.  Selezionate **AUDIO CONFIGURATION menu**.
 6.  Selezionate **DIRETTA target installation/configuration**. Vedrete il seguente menu:
     ```text
     What do you want to do?
@@ -904,14 +904,14 @@ sudo sync && sudo reboot
         ```
     * Scegliete **4) Edit configuration**. Impostate `AlsaLatency=20` per un Target Raspberry Pi 5 o `AlsaLatency=40` per RPi4.
     * Scegliete **6) License**. Il sistema riprodurrà audio ad alta risoluzione (superiore a 48 kHz PCM) per 6 minuti in modalità di prova. Seguite il link e le istruzioni sullo schermo per acquistare e applicare la licenza completa per il supporto ad alta risoluzione. Questo richiede l'accesso a Internet configurato al punto 5.
+    L'esempio seguente proviene da un Target senza licenza. Una volta applicata la licenza, al posto del link compare la parola `valid`.
         ```text
-        The price of this third party license is 100$
         Without license DIRETTA Target will work for 6 min.
         If you see a link, you can use it to purchase a license
         If you see instead the word 'valid' the license has been correctly applied
         Please wait a few seconds...
 
-        https://www.diretta.link/cgi-bin/target_app_regist.cgi?hash=1fd430fe950936867b31cc084a9dac031ffa7c57c8ba1d5034a1a5219444f441&vender=Audlinux
+        end0 88:a2:9e:8b:03:83 https://license.diretta.link/app-buy?hash=20f451f1f2561589ef8b28d7f30edf7afd99c7cdab3cccd404bac1c7fc508a19&vender=Audlinux&mac=88a29e8b0383
 
 
         The license will be applied at the next DIRETTA target start
@@ -930,7 +930,7 @@ sudo sync && sudo reboot
 
 3.  Eseguite `menu`.
 
-4.  Selezionate **AUDIO extra menu**.
+4.  Selezionate **AUDIO CONFIGURATION menu**.
 
 5.  Selezionate **DIRETTA host installation/configuration**. Vedrete il seguente menu:
     ```text
@@ -959,13 +959,13 @@ sudo sync && sudo reboot
         ```
     * Scegliete **4) Edit configuration** solo se dovete apportare modifiche avanzate. I passaggi precedenti dovrebbero essere sufficienti; tuttavia, ecco alcune impostazioni ottimizzate che potreste voler provare:
         ```text
-        ScanOnlineStop=enable
         TargetProfileLimitTime=0
         InfoCycle=80000
         FlexCycle=disable
         CycleTime=800
-        periodMin=16
+        Debug=stdout
         periodSizeMin=2048
+        syncBufferCount=8
         ```
 
     * Se desiderate solo installare i parametri ottimizzati sopra indicati, potete utilizzare questo blocco di comandi:
@@ -981,9 +981,11 @@ sudo sync && sudo reboot
         InfoCycle=80000
         FlexCycle=disable
         CycleTime=800
+        CyclePrio=0
         CycleMinTime=
         Debug=stdout
-        periodMax=32
+        DebugTarget=disable
+        periodMax=64
         periodMin=16
         periodSizeMax=38400
         periodSizeMin=2048
@@ -996,6 +998,7 @@ sudo sync && sudo reboot
         CpuOther=
         LatencyBuffer=0
         disConnectDelay=enable
+        disConnectWorkaround=disable
         singleMode=
         EOT
         ```
@@ -1534,7 +1537,7 @@ fi
 pyenv global "$PYVER"
 ```
 
-**Nota:** È normale che la fase `Installing Python-3.14.7...` richieda circa 10 minuti, poiché compila Python a partire dai sorgenti. Non arrendetevi! Nell'attesa, rilassatevi ascoltando dell'ottima musica utilizzando la vostra nuovo sistema Diretta. Dovrebbe essere disponibile mentre Python si installa sull'Host.
+**Nota:** È normale che la fase `Installing Python-3.15.2...` richieda circa 10 minuti, poiché compila Python a partire dai sorgenti. Non arrendetevi! Nell'attesa, rilassatevi ascoltando dell'ottima musica utilizzando il vostro nuovo sistema Diretta. Dovrebbe essere disponibile mentre Python si installa sull'Host.
 
 ---
 
@@ -2292,7 +2295,7 @@ Ora, sul **Diretta Host**, eseguiremo tutti i passaggi per installare e configur
     pyenv global $PYVER
     ```
 
-    **Nota:** È normale che la fase `Installing Python-3.14.7...` richieda circa 10 minuti, poiché compila Python a partire dai sorgenti. Non arrendetevi! Nell'attesa, rilassatevi ascoltando dell'ottima musica utilizzando la vostra nuovo sistema Diretta. Dovrebbe essere disponibile mentre Python si installa sull'Host.
+    **Nota:** È normale che la fase `Installing Python-3.15.2...` richieda circa 10 minuti, poiché compila Python a partire dai sorgenti. Non arrendetevi! Nell'attesa, rilassatevi ascoltando dell'ottima musica utilizzando la vostra nuova zona Diretta in Roon. Dovrebbe essere disponibile mentre Python si installa sull'Host.
 
 7.  **Installare Avahi e le dipendenze di Python sul Diretta Host:**
 
@@ -2672,10 +2675,10 @@ sudo sync && sudo reboot
 ### Parte 1: Isolamento del percorso USB del Diretta Target
 Per impostazione predefinita, anche quando i core della CPU sono isolati, gli interrupt USB possono ancora competere per le risorse sui core di sistema "rumorosi" (0 e 1). Questo script identifica dinamicamente il controller USB specifico a cui è collegato il vostro DAC e assegna i suoi interrupt hardware ai core audio isolati (2 e 3). Sul Raspberry Pi 5, i controller USB sono gestiti dal chip RP1, il che ci consente di indirizzare gli interrupt hardware verso core specifici.
 
-**Nota:** Questa ottimizzazione non è applicabile al Raspberry Pi 4 a causa degli interrupt bloccati dall'hardware.
+**Nota:** Sul Raspberry Pi 4, tutte le porte USB dipendono da un unico controller il cui interrupt non può essere spostato dal core 0. Lo script lo rileva e assegna invece ai core 2 e 3 il thread del kernel che svolge l'effettivo lavoro USB, quindi installa un piccolo servizio che ripete l'operazione a ogni avvio. Sul core 0 resta solo un breve segnale di risveglio.
 
 1.  Assicuratevi che il vostro DAC sia acceso e collegato al Target.
-2.  Avvia la riproduzione musicale sul Target Diretta. Ciò garantisce che lo script possa rilevare il traffico di interrupt attivo. Se non hai nulla a portata di mano, puoi eseguire questo comando sull'Host:
+2.  Avvia la riproduzione musicale sul Target Diretta. Ciò garantisce che lo script possa rilevare il traffico di interrupt attivo; un Raspberry Pi 4 non ne ha bisogno. Se non hai nulla a portata di mano, puoi eseguire questo comando sull'Host:
     ```bash
     aplay /usr/share/sounds/alsa/Noise.wav
     ```
@@ -2688,7 +2691,7 @@ Per impostazione predefinita, anche quando i core della CPU sono isolati, gli in
     sudo sync && sudo reboot
     ```
 
-**Cosa fa lo script:** Rileva il percorso del DAC attivo (ad es. xhci-hcd:usb1 o xhci-hcd:usb3). Quindi aggiunge l'identificatore specifico al vostro gruppo di isolamento AudioLinux per creare un percorso dati isolato al 100% dall'ingresso di rete all'uscita USB.
+**Cosa fa lo script:** Rileva il percorso del DAC attivo (ad es. xhci-hcd:usb1 o xhci-hcd:usb3). Quindi aggiunge l'identificatore specifico al vostro gruppo di isolamento AudioLinux per creare un percorso dati isolato al 100% dall'ingresso di rete all'uscita USB. Su un Raspberry Pi 4, assegna invece il thread IRQ xHCI (`irq/<n>-xhci_hcd`) ai core 2 e 3 e abilita `usb-irq-thread-isolation.service` per ripetere l'operazione all'avvio.
 
 ---
 
@@ -2710,9 +2713,11 @@ Grazie alle ottimizzazioni del kernel in tempo reale, il Diretta Host può ora g
     InfoCycle=51400
     FlexCycle=disable
     CycleTime=514
+    CyclePrio=0
     CycleMinTime=
-    Debug=disable
-    periodMax=32
+    Debug=nolog
+    DebugTarget=disable
+    periodMax=64
     periodMin=16
     periodSizeMax=38400
     periodSizeMin=2048
@@ -2726,6 +2731,7 @@ Grazie alle ottimizzazioni del kernel in tempo reale, il Diretta Host può ora g
     CPUFLOW=3
     LatencyBuffer=0
     disConnectDelay=enable
+    disConnectWorkaround=disable
     singleMode=
     EOT
     ```
@@ -3013,8 +3019,8 @@ EOF
   # di Diretta sceglie il ciclo e ignora in silenzio ogni valore qui sotto.
   sudo sed -i 's/^TargetProfileLimitTime=.*/TargetProfileLimitTime=0/' /opt/diretta-alsa/setting.inf
 
-  # Abilita sempre FlexCycle per i Jumbo Frame per garantire la stabilità
-  sudo sed -i 's/^FlexCycle=.*/FlexCycle=enable/' /opt/diretta-alsa/setting.inf
+  # Disabilita FlexCycle: griglia di invio fissa, la deriva del clock è assorbita dalla dimensione dei frame
+  sudo sed -i 's/^FlexCycle=.*/FlexCycle=disable/' /opt/diretta-alsa/setting.inf
 
   # Ottimizzazione condizionale di CycleTime e InfoCycle
   if [ "$NEW_MTU" -eq 10222 ]; then
@@ -3030,9 +3036,9 @@ EOF
     sudo sed -i 's/^CycleTime=.*/CycleTime=1300/' /opt/diretta-alsa/setting.inf
     sudo sed -i 's/^InfoCycle=.*/InfoCycle=130000/' /opt/diretta-alsa/setting.inf
   else
-    echo "Ottimizzazione: MTU 2032. CycleTime impostato a 700us."
-    sudo sed -i 's/^CycleTime=.*/CycleTime=700/' /opt/diretta-alsa/setting.inf
-    sudo sed -i 's/^InfoCycle=.*/InfoCycle=70000/' /opt/diretta-alsa/setting.inf
+    echo "Ottimizzazione: MTU 2032. CycleTime impostato a 696us."
+    sudo sed -i 's/^CycleTime=.*/CycleTime=696/' /opt/diretta-alsa/setting.inf
+    sudo sed -i 's/^InfoCycle=.*/InfoCycle=69600/' /opt/diretta-alsa/setting.inf
   fi
 
   sudo systemctl restart diretta_alsa
@@ -3050,16 +3056,18 @@ sudo sync && sudo reboot
 
 ***
 > **Nota sui livelli di MTU e sul `CycleTime`:**
-> `CycleTime` è derivato, non scelto. Ogni valore è l'impostazione più rilassata alla quale il formato più alto supportato entra ancora in una **singola trasmissione per ciclo**. Il tetto è `(MTU - 2) / 2.8224`, dove 2 byte sono l'intestazione propria di Diretta — funziona in L2 puro sull'ethertype `0xcb4b`, senza IP né UDP al di sotto — e 2.8224 byte/µs è la velocità di DSD256 e DXD (32 bit, 352.8 kHz). Quel divisore è il formato vincolante a ogni MTU fino a 9000; a 10222 vincola invece un formato più veloce, per la ragione esposta sotto la tabella.
+> `CycleTime` è derivato, non scelto. Ogni valore è l'impostazione più rilassata alla quale il formato più alto supportato entra ancora in una **singola trasmissione per ciclo**. Il tetto è `8 × floor((MTU - 2) / 8) / (2.8224 × 1.03)`, dove 2 byte sono l'intestazione propria di Diretta — funziona in L2 puro sull'ethertype `0xcb4b`, senza IP né UDP al di sotto — e 2.8224 byte/µs è la velocità di DSD256 e DXD (32 bit, 352.8 kHz); `floor` arrotonda il payload per difetto a campioni stereo interi da 8 byte, e 1.03 è il margine del 3% che Diretta riserva alla deriva del clock quando `FlexCycle` è disabilitato. Quel divisore è il formato vincolante a ogni MTU fino a 9000; a 10222 vincola invece un formato più veloce, per la ragione esposta sotto la tabella.
 >
 > Tutto questo dipende da **`TargetProfileLimitTime=0`**, ed è per questo che ogni blocco di configurazione qui sopra lo imposta. AudioLinux distribuisce `200`, e con qualsiasi valore diverso da zero Diretta affida la scelta del ciclo al suo profilo target automatico: l'Host trasmette allora su un ciclo scelto dal profilo e `CycleTime` non ha più alcun effetto. Misurato su un collegamento con MTU 3824, `200` impone 2000 µs fissi qualunque cosa dica `CycleTime` — abbastanza perché il DXD richieda due trasmissioni per ciclo e il 768 kHz quattro, esattamente la frammentazione che questi livelli esistono per evitare. In cambio, `0` rinuncia al ripiego automatico del profilo verso un'elaborazione più leggera quando l'Host è sotto carico. Se un giorno aggiornate questi blocchi partendo da un'installazione originale, mantenete lo `0`.
 >
+> **Perché `FlexCycle` è disabilitato.** Abilitato, Diretta mantiene ogni frame della stessa dimensione e segue il clock del Target regolando l'istante di invio, così i cicli consecutivi derivano insieme di diversi microsecondi. Disabilitato, l'Host invia su una griglia fissa e assorbe la differenza di clock aggiungendo o togliendo un campione di tanto in tanto. Misurata su un Host Pi 5 e un Target Pi 4 a ogni livello della tabella qui sotto, a MTU 1500 con entrambi i suoi cicli e in Super Purist, la griglia fissa non è mai stata peggiore, e ai cicli più lunghi ha ridotto il jitter dei pacchetti da 1.5 a 10 volte — uno scarto interquartile di 4.0 µs è sceso a 0.4 µs a 1800 µs —, senza underrun né errori in nessuna prova di dieci minuti. Il suo unico costo è il margine del 3% nella formula sopra, ed è per questo che il livello 2032 usa 696 µs invece di 700 µs.
+>
 > | MTU del collegamento | `CycleTime` | Limite | Note |
 > | :--- | :--- | :--- | :--- |
-> | 2032 | 700 µs | 719 µs | Massimo valore tondo sotto il tetto |
-> | 3824 | 1300 µs | 1354 µs | Massimo valore tondo sotto il tetto |
-> | 9000 | 1500 µs | 3188 µs | Limitato deliberatamente; oltre i 2000 µs i vantaggi calano |
-> | 10222 | 1500 µs | 3621 µs | Stesso ciclo di 9000; i byte in più comprano un formato, non un ciclo più lungo |
+> | 2032 | 696 µs | 696 µs | Il tetto stesso; 700 µs entra nella MTU ma non nel margine del 3% |
+> | 3824 | 1300 µs | 1312 µs | Massimo valore tondo sotto il tetto |
+> | 9000 | 1500 µs | 3093 µs | Limitato deliberatamente; oltre i 2000 µs i vantaggi calano |
+> | 10222 | 1500 µs | 3514 µs | Stesso ciclo di 9000; i byte in più comprano un formato, non un ciclo più lungo |
 >
 > Questi quattro non sono gradi di una stessa cosa e qui non hanno nomi. Sono semplicemente le dimensioni che il driver Ethernet di un Raspberry Pi è stato patchato per ricevere in un momento o nell'altro, più quella che il buffer di ricezione di un Pi 5 consente di per sé. Quale di esse la vostra coppia possa raggiungere discende dal kernel che state eseguendo e dalle schede che possedete; non è qualcosa che scegliete voi. I passaggi 2 e 3 prendono la dimensione a cui il collegamento risponde e ne ricavano il `CycleTime`.
 >
@@ -3073,7 +3081,7 @@ sudo sync && sudo reboot
 >
 > **Perché 3824 e non 3840?** Sono lo stesso buffer del driver misurato su due livelli diversi, e nessuno dei due è mai stato una proprietà del silicio. Nei kernel dell'epoca il driver `bcmgenet` del Raspberry Pi 4 impostava la soglia di ricezione a `0xF0` in unità da 16 byte: un **buffer di ricezione da 3840 byte**. Sottraendo i 2 byte di riempimento per l'allineamento e i 14 byte dell'intestazione Ethernet si ottengono **3824**, la più grande MTU di livello 3 che vi rientra; il livello 2032 è la stessa aritmetica sul buffer originale da 2048 byte.
 >
-> Questi livelli esistono perché quelle erano le più grandi MTU che il kernel dell'epoca trasportava su un Pi 4, non perché la scheda non potesse fare di meglio. Il kernel realtime AudioLinux LTS porta ora una patch che spinge lo stesso hardware ben oltre **9000**, senza modifiche al bootloader o alla EEPROM: il LTS che queste immagini portano con sé (`6.18.50-2`) annuncia 16347 su un Pi 4, dei quali questa guida usa **10222**. Così la scala dei passaggi 2 e 3 trova 10222 su entrambe le schede dove un tempo si fermava a 3824, e queste immagini vengono già consegnate a quel livello. Fate però attenzione a quale kernel installate: la patch è arrivata in modo disomogeneo. Il più recente `7.1.8-1` porta solo la patch 2032, per cui scegliere *Audiolinux last RT LTO* nell'aggiornamento del kernel costa tre livelli a un Pi 4 e fa scendere il `CycleTime` da 1500 µs a 700 µs. Un Pi 5 raggiunge 10222 con ognuno di essi, perché il suo tetto è una proprietà della scheda e non della patch. Ecco perché i livelli inferiori restano documentati: un kernel patchato in parte, o per nulla, si ferma ancora dove si è sempre fermato.
+> Questi livelli esistono perché quelle erano le più grandi MTU che il kernel dell'epoca trasportava su un Pi 4, non perché la scheda non potesse fare di meglio. Il kernel realtime AudioLinux LTS porta ora una patch che spinge lo stesso hardware ben oltre **9000**, senza modifiche al bootloader o alla EEPROM: il LTS che queste immagini portano con sé (`6.18.50-2`) annuncia 16347 su un Pi 4, dei quali questa guida usa **10222**. Così la scala dei passaggi 2 e 3 trova 10222 su entrambe le schede dove un tempo si fermava a 3824, e queste immagini vengono già consegnate a quel livello. Fate però attenzione a quale kernel installate: la patch è arrivata in modo disomogeneo. Il più recente `7.1.8-1` porta solo la patch 2032, per cui scegliere *Audiolinux last RT LTO* nell'aggiornamento del kernel costa tre livelli a un Pi 4 e fa scendere il `CycleTime` da 1500 µs a 696 µs. Un Pi 5 raggiunge 10222 con ognuno di essi, perché il suo tetto è una proprietà della scheda e non della patch. Ecco perché i livelli inferiori restano documentati: un kernel patchato in parte, o per nulla, si ferma ancora dove si è sempre fermato.
 >
 > Qualunque livello raggiungiate, non impostate mai una MTU a mano. Il driver accetta valori che in realtà non è in grado di ricevere, poi scarta in silenzio ogni frame a dimensione piena, lasciando un collegamento che sembra attivo ma non trasporta musica. Il passaggio 1 conferma il supporto del kernel, che è necessario ma non sufficiente; solo la scala di ping dei passaggi 2 e 3 trova il tetto reale. Quel divario è più ampio di un tempo: un kernel di Pi 4 che annuncia 16347 accetterà qualsiasi valore fino a quella soglia, comprese diverse migliaia di byte che il collegamento non può realmente trasportare. (Dettaglio upstream: [raspberrypi/linux#5561](https://github.com/raspberrypi/linux/issues/5561).)
 >

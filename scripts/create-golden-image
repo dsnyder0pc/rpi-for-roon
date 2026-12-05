@@ -161,7 +161,7 @@ m_unit_enabled() { compgen -G "${TMP_MOUNT}/etc/systemd/system/*.wants/${1}" >/d
 
 detect_stage() {
   if [[ "$1" == "host" ]]; then
-    m_grep '^FlexCycle=enable' opt/diretta-alsa/setting.inf   && { echo apdx9; return; }
+    m_grep '^MTUBytes=\(2032\|3824\|9000\|10222\)$' etc/systemd/network/end0.network && { echo apdx9; return; }
     m_unit_enabled limit-speed-100m.service                   && { echo apdx8; return; }
     m_grep '^CpuSend=[0-9]' opt/diretta-alsa/setting.inf      && { echo apdx7; return; }
     m_grep 'ISOLATED1="2,3"' opt/configuration/isolated.conf  && { echo apdx6; return; }
@@ -173,7 +173,8 @@ detect_stage() {
   elif [[ "$1" == "target" ]]; then
     m_grep '^ExtEtherMTU=' opt/diretta-alsa-target/diretta_app_target_setting.inf && { echo apdx9; return; }
     m_has etc/diretta-100m                                    && { echo apdx8; return; }
-    m_grep 'DEVICES1=.*xhci-hcd' opt/configuration/isolated.conf && { echo apdx7; return; }
+    { m_grep 'DEVICES1=.*xhci-hcd' opt/configuration/isolated.conf ||
+      m_has etc/systemd/system/usb-irq-thread-isolation.service; } && { echo apdx7; return; }
     m_grep 'ISOLATED1="2,3"' opt/configuration/isolated.conf  && { echo apdx6; return; }
     m_grep '^purist-app:' etc/passwd                          && { echo apdx4; return; }
     m_has usr/local/bin/purist-mode                           && { echo apdx3; return; }
