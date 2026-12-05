@@ -12,7 +12,9 @@
 readonly CACHE_DIR="/run/diretta"
 readonly CACHE_FILE="${CACHE_DIR}/license.cache"
 readonly TARGET_DIR="/opt/diretta-alsa-target"
-readonly LICENSE_APP="${TARGET_DIR}/diretta_app_activate"
+# The same binary the AudioLinux menu's License option runs. It prints
+# "<iface> <mac> valid <hash>" when licensed and "<iface> <mac> <url>" when not.
+readonly LICENSE_APP="${TARGET_DIR}/diretta_app_buy"
 readonly LOG_TAG="diretta-cache"
 readonly RETRY_DELAY=2
 readonly MAX_ATTEMPTS=150  # ~5 minutes of retries before giving up
@@ -47,7 +49,7 @@ fi
 
 # On a card's first boot there is no license file. diretta_alsa_target asks the
 # license server once, at start, and if the Host is not routing yet it runs in
-# limited mode and never rereads the file that diretta_app_activate fetches below.
+# limited mode and never rereads the file that diretta_app_buy fetches below.
 had_license_file=false
 license_file_present && had_license_file=true
 
@@ -57,9 +59,11 @@ while (( attempt < MAX_ATTEMPTS )); do
     (( attempt++ ))
     logger -t "$LOG_TAG" "Querying hardware activation status (attempt ${attempt}/${MAX_ATTEMPTS})..."
     activation_output=$("$LICENSE_APP" 2>&1)
+    # Third field: "valid" or the purchase URL. Error messages are matched whole.
+    read -r _ _ license_status _ <<< "$activation_output"
 
     # Case 1: Clean local license affirmation
-    if [[ "$activation_output" == "valid" || -z "$activation_output" ]]; then
+    if [[ "$license_status" == "valid" || -z "$activation_output" ]]; then
         write_cache "Licensed"
         logger -t "$LOG_TAG" "Valid local hardware license verified."
         # A license fetched just now means the running daemon may be limited.
@@ -72,8 +76,8 @@ while (( attempt < MAX_ATTEMPTS )); do
     fi
 
     # Case 2: Clean registration URL found (Unlicensed state confirmed)
-    if [[ "$activation_output" == http* ]]; then
-        write_cache "$activation_output"
+    if [[ "$license_status" == http* ]]; then
+        write_cache "$license_status"
         logger -t "$LOG_TAG" "Unlicensed URL verified and cached."
         exit 0
     fi
