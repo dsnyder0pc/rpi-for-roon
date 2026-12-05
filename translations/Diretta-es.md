@@ -2295,7 +2295,7 @@ Ahora, en el **Diretta Host**, realizaremos todos los pasos para instalar y conf
     pyenv global $PYVER
     ```
 
-    **Nota:** Es normal que la parte `Installing Python-3.15.2...` tarde unos 10 minutos mientras compila Python desde el código fuente. ¡No se rinda! Siéntase libre de relajarse con hermosa música utilizando su nuevo sistema Diretta mientras espera. Debería estar disponible mientras Python se instala en el Host.
+    **Nota:** Es normal que la parte `Installing Python-3.15.2...` tarde unos 10 minutos mientras compila Python desde el código fuente. ¡No se rinda! Siéntase libre de relajarse con hermosa música utilizando su nueva zona Diretta en Roon mientras espera. Debería estar disponible mientras Python se instala en el Host.
 
 7.  **Instalar Avahi y las dependencias de Python en el Diretta Host:**
 
