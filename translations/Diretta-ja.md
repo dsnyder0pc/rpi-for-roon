@@ -9,7 +9,7 @@
 このガイドは、Piero氏が提供する現在の公式AudioLinuxダウンロードリンクとの互換性を維持することを目的としています。
 
 **現在の動作確認状況：**
-これらの手順は、**AudioLinux V5**（イメージ：`audiolinux_pi4-pi5_540`、メニューバージョン：`548`）で最後にテストされました。
+これらの手順は、**AudioLinux V5**（イメージ：`audiolinux_pi4-pi5_540`、メニューバージョン：`558`）で最後にテストされました。
 
 **アップデートに関する注意：**
 AudioLinuxはArch Linux（ローリングリリース）ベースであるため、新規インストール時には常に最新のソフトウェアが取得されます。システムが正常に動作し始めたら、次の2つの選択肢があります。
@@ -872,7 +872,7 @@ sudo sync && sudo reboot
     curl -fsSL https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/setup_diretta_compiler.sh | sudo bash
     ```
 4.  `menu`を実行します。
-5.  **AUDIO extra menu**を選択します。
+5.  **AUDIO CONFIGURATION menu**を選択します。
 6.  **DIRETTA target installation/configuration**を選択します。以下のメニューが表示されます：
     ```text
     What do you want to do?
@@ -904,14 +904,14 @@ sudo sync && sudo reboot
         ```
     * **4) Edit configuration**を選択します。Raspberry Pi 5がTargetの場合は`AlsaLatency=20`を、RPi4の場合は`AlsaLatency=40`を設定します。
     * **6) License**を選択します。システムは体験モードとして、ハイレゾ（48 kHzを超えるPCMオーディオ）を6分間再生します。画面に表示されるリンクと指示に従って、ハイレゾ対応のためのフルライセンスを購入し、適用してください。これには、ステップ5で構成したインターネット接続が必要になります。
+    以下の例はライセンス未適用のTargetのものです。ライセンスが適用されると、リンクの代わりに`valid`という単語が表示されます。
         ```text
-        The price of this third party license is 100$
         Without license DIRETTA Target will work for 6 min.
         If you see a link, you can use it to purchase a license
         If you see instead the word 'valid' the license has been correctly applied
         Please wait a few seconds...
 
-        https://www.diretta.link/cgi-bin/target_app_regist.cgi?hash=1fd430fe950936867b31cc084a9dac031ffa7c57c8ba1d5034a1a5219444f441&vender=Audlinux
+        end0 88:a2:9e:8b:03:83 https://license.diretta.link/app-buy?hash=20f451f1f2561589ef8b28d7f30edf7afd99c7cdab3cccd404bac1c7fc508a19&vender=Audlinux&mac=88a29e8b0383
 
 
         The license will be applied at the next DIRETTA target start
@@ -930,7 +930,7 @@ sudo sync && sudo reboot
 
 3.  `menu`を実行します。
 
-4.  **AUDIO extra menu**を選択します。
+4.  **AUDIO CONFIGURATION menu**を選択します。
 
 5.  **DIRETTA host installation/configuration**を選択します。以下のメニューが表示されます：
     ```text
@@ -959,13 +959,13 @@ sudo sync && sudo reboot
         ```
     * **4) Edit configuration**を選択します。高度な変更が必要な場合にのみ、これを使用してください。通常はこれまでの手順で十分ですが、以下に示す調整済みの設定をお試しいただくことも可能です：
         ```text
-        ScanOnlineStop=enable
         TargetProfileLimitTime=0
         InfoCycle=80000
         FlexCycle=disable
         CycleTime=800
-        periodMin=16
+        Debug=stdout
         periodSizeMin=2048
+        syncBufferCount=8
         ```
 
     * 上記の調整済みパラメータをそのまま適用したい場合は、以下のコマンドブロックを使用できます：
@@ -985,7 +985,7 @@ sudo sync && sudo reboot
         CycleMinTime=
         Debug=stdout
         DebugTarget=disable
-        periodMax=32
+        periodMax=64
         periodMin=16
         periodSizeMax=38400
         periodSizeMin=2048
@@ -1537,7 +1537,7 @@ fi
 pyenv global "$PYVER"
 ```
 
-**注意：** ソースからPythonをコンパイルするため、`Installing Python-3.15.1...`のステップには通常10分程度かかります。途中で止めないでください！待ち時間の間は、新しいDirettaシステムから流れる素晴らしい音楽を聴いてリラックスしましょう。Host側でPythonのインストールが実行されている間も、音楽の再生は可能です。
+**注意：** ソースからPythonをコンパイルするため、`Installing Python-3.15.2...`のステップには通常10分程度かかります。途中で止めないでください！待ち時間の間は、新しいDirettaシステムから流れる素晴らしい音楽を聴いてリラックスしましょう。Host側でPythonのインストールが実行されている間も、音楽の再生は可能です。
 
 ---
 
@@ -2295,7 +2295,7 @@ source ~/.bashrc
     pyenv global $PYVER
     ```
 
-    **注意：** ソースからPythonをコンパイルするため、`Installing Python-3.15.1...`のステップには通常10分程度かかります。途中で止めないでください！待ち時間の間は、Roonの新しいDirettaゾーンで素晴らしい音楽を聴いてリラックスしましょう。Host側でPythonのインストールが実行されている間も、音楽の再生は可能です。
+    **注意：** ソースからPythonをコンパイルするため、`Installing Python-3.15.2...`のステップには通常10分程度かかります。途中で止めないでください！待ち時間の間は、Roonの新しいDirettaゾーンで素晴らしい音楽を聴いてリラックスしましょう。Host側でPythonのインストールが実行されている間も、音楽の再生は可能です。
 
 7.  **Diretta HostへのAvahiおよびPython依存関係のインストール：**
 
@@ -2715,9 +2715,9 @@ sudo sync && sudo reboot
     CycleTime=514
     CyclePrio=0
     CycleMinTime=
-    Debug=disable
+    Debug=nolog
     DebugTarget=disable
-    periodMax=32
+    periodMax=64
     periodMin=16
     periodSizeMax=38400
     periodSizeMin=2048

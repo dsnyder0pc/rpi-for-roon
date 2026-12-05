@@ -9,7 +9,7 @@ Le **Host Diretta** se connectera à votre réseau principal (pour accéder à v
 Mon objectif est de maintenir ce guide compatible avec le lien de téléchargement officiel actuel d'AudioLinux fourni par Piero.
 
 **Validation actuelle :**
-Ces instructions ont été testées pour la dernière fois avec **AudioLinux V5** (Image : `audiolinux_pi4-pi5_540`, Version du menu : `548`).
+Ces instructions ont été testées pour la dernière fois avec **AudioLinux V5** (Image : `audiolinux_pi4-pi5_540`, Version du menu : `558`).
 
 **Note concernant les mises à jour :**
 Comme AudioLinux est basé sur Arch (une rolling release), une nouvelle installation téléchargera toujours les logiciels les plus récents. Une fois que votre système fonctionne à merveille, vous avez deux choix :
@@ -872,7 +872,7 @@ sudo sync && sudo reboot
     curl -fsSL https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/setup_diretta_compiler.sh | sudo bash
     ```
 4.  Exécutez `menu`.
-5.  Sélectionnez **AUDIO extra menu**.
+5.  Sélectionnez **AUDIO CONFIGURATION menu**.
 6.  Sélectionnez **DIRETTA target installation/configuration**. Vous verrez le menu suivant :
     ```text
     What do you want to do?
@@ -904,14 +904,14 @@ sudo sync && sudo reboot
         ```
     * Choisissez **4) Edit configuration**. Réglez `AlsaLatency=20` pour un Target Raspberry Pi 5 ou `AlsaLatency=40` pour un RPi4.
     * Choisissez **6) License**. Le système lira de l'audio haute résolution (supérieur à 48 kHz PCM) pendant 6 minutes en mode d'évaluation. Suivez le lien et les instructions à l'écran pour acheter et appliquer votre licence complète pour la prise en charge de la haute résolution. Cela nécessite l'accès Internet que nous avons configuré à l'étape 5.
+    L'exemple ci-dessous provient d'un Target sans licence. Une fois la licence appliquée, le mot `valid` apparaît à la place du lien.
         ```text
-        The price of this third party license is 100$
         Without license DIRETTA Target will work for 6 min.
         If you see a link, you can use it to purchase a license
         If you see instead the word 'valid' the license has been correctly applied
         Please wait a few seconds...
 
-        https://www.diretta.link/cgi-bin/target_app_regist.cgi?hash=1fd430fe950936867b31cc084a9dac031ffa7c57c8ba1d5034a1a5219444f441&vender=Audlinux
+        end0 88:a2:9e:8b:03:83 https://license.diretta.link/app-buy?hash=20f451f1f2561589ef8b28d7f30edf7afd99c7cdab3cccd404bac1c7fc508a19&vender=Audlinux&mac=88a29e8b0383
 
 
         The license will be applied at the next DIRETTA target start
@@ -930,7 +930,7 @@ sudo sync && sudo reboot
 
 3.  Exécutez `menu`.
 
-4.  Sélectionnez **AUDIO extra menu**.
+4.  Sélectionnez **AUDIO CONFIGURATION menu**.
 
 5.  Sélectionnez **DIRETTA host installation/configuration**. Vous verrez le menu suivant :
     ```text
@@ -959,13 +959,13 @@ sudo sync && sudo reboot
         ```
     * Choisissez **4) Edit configuration** uniquement si vous devez effectuer des modifications avancées. Les étapes précédentes devraient suffire ; cependant, voici quelques paramètres optimisés que vous pourriez souhaiter essayer :
         ```text
-        ScanOnlineStop=enable
         TargetProfileLimitTime=0
         InfoCycle=80000
         FlexCycle=disable
         CycleTime=800
-        periodMin=16
+        Debug=stdout
         periodSizeMin=2048
+        syncBufferCount=8
         ```
 
     * Si vous souhaitez simplement installer les paramètres optimisés ci-dessus, vous pouvez utiliser ce bloc de commande :
@@ -985,7 +985,7 @@ sudo sync && sudo reboot
         CycleMinTime=
         Debug=stdout
         DebugTarget=disable
-        periodMax=32
+        periodMax=64
         periodMin=16
         periodSizeMax=38400
         periodSizeMin=2048
@@ -1537,7 +1537,7 @@ fi
 pyenv global "$PYVER"
 ```
 
-**Note :** Il est normal que l'étape `Installing Python-3.15.1...` prenne environ 10 minutes car elle compile Python à partir des sources. N'abandonnez pas ! N'hésitez pas à vous détendre en écoutant de la belle musique sur votre nouveau système Diretta pendant que vous attendez. Elle devrait être disponible pendant l'installation de Python sur le Host.
+**Note :** Il est normal que l'étape `Installing Python-3.15.2...` prenne environ 10 minutes car elle compile Python à partir des sources. N'abandonnez pas ! N'hésitez pas à vous détendre en écoutant de la belle musique sur votre nouveau système Diretta pendant que vous attendez. Elle devrait être disponible pendant l'installation de Python sur le Host.
 
 ---
 
@@ -2295,7 +2295,7 @@ Maintenant, sur le **Host Diretta**, nous allons effectuer toutes les étapes po
     pyenv global $PYVER
     ```
 
-    **Note :** Il est normal que l'étape `Installing Python-3.15.1...` prenne environ 10 minutes car elle compile Python à partir des sources. N'abandonnez pas ! N'hésitez pas à vous détendre en écoutant de la belle musique sur votre nouveau système Diretta pendant que vous attendez. Elle devrait être disponible pendant l'installation de Python sur le Host.
+    **Note :** Il est normal que l'étape `Installing Python-3.15.2...` prenne environ 10 minutes car elle compile Python à partir des sources. N'abandonnez pas ! N'hésitez pas à vous détendre en écoutant de la belle musique sur votre nouveau système Diretta pendant que vous attendez. Elle devrait être disponible pendant l'installation de Python sur le Host.
 
 7.  **Installer Avahi et les dépendances Python sur le Host Diretta :**
 
@@ -2715,9 +2715,9 @@ Grâce aux optimisations du noyau en temps réel, le Host Diretta peut désormai
     CycleTime=514
     CyclePrio=0
     CycleMinTime=
-    Debug=disable
+    Debug=nolog
     DebugTarget=disable
-    periodMax=32
+    periodMax=64
     periodMin=16
     periodSizeMax=38400
     periodSizeMin=2048
