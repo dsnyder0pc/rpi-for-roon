@@ -231,7 +231,7 @@ if [ -d "/opt/diretta-alsa-target" ]; then
         # value is a finding; a constant here would only be an assumption.
         update_config_key "$TARGET_CONF" "TrgetName" "AnCaolas Link"
         update_config_key "$TARGET_CONF" "VolumeCtl" "enable"
-        update_config_key "$TARGET_CONF" "AlsaLatency" "30"
+        update_config_key "$TARGET_CONF" "AlsaLatency" "40"
         update_config_key "$TARGET_CONF" "DSDNativ" "enable"
         update_config_key "$TARGET_CONF" "DSD48" "disable"
     else
