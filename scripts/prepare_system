@@ -230,7 +230,7 @@ if [ -d "/opt/diretta-alsa-target" ]; then
         # reached, then ask them to re-run Appendix 9 to get it back. A probed
         # value is a finding; a constant here would only be an assumption.
         update_config_key "$TARGET_CONF" "TrgetName" "AnCaolas Link"
-        update_config_key "$TARGET_CONF" "VolumeCtl" "disable"
+        update_config_key "$TARGET_CONF" "VolumeCtl" "enable"
         update_config_key "$TARGET_CONF" "AlsaLatency" "30"
         update_config_key "$TARGET_CONF" "DSDNativ" "enable"
         update_config_key "$TARGET_CONF" "DSD48" "disable"
