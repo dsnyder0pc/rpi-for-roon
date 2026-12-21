@@ -16,6 +16,22 @@ MAJOR_VER=$(echo "${KERNEL_VERSION_INFO}" | grep -oP 'clang version \K[0-9]+')
 echo "Cleaning up any existing Diretta LLVM profile scripts..."
 sudo rm -f "/etc/profile.d/llvm_diretta.sh"
 
+# Strip any stale versioned LLVM bin paths inherited from the caller's shell
+STALE_LLVM_IN_PATH=false
+CLEAN_PATH=""
+IFS=':' read -r -a PATH_PARTS <<< "${PATH}"
+for DIR in "${PATH_PARTS[@]}"; do
+    if [[ "${DIR}" =~ ^/usr/lib/llvm[0-9]+/bin/?$ ]]; then
+        STALE_LLVM_IN_PATH=true
+        continue
+    fi
+    if [[ -n "${DIR}" ]]; then
+        CLEAN_PATH="${CLEAN_PATH:+${CLEAN_PATH}:}${DIR}"
+    fi
+done
+export PATH="${CLEAN_PATH}"
+hash -r
+
 # Temporarily disable IgnorePkg in pacman.conf to allow the system sync
 # and toolchain installation to proceed without interactive prompts.
 echo "Temporarily disabling IgnorePkg to allow full system synchronization..."
@@ -95,6 +111,7 @@ fi
 
 # Only create the profile script if we are using a non-default path
 PROFILE_SCRIPT="/etc/profile.d/llvm_diretta.sh"
+PATH_CHANGED="${STALE_LLVM_IN_PATH}"
 if [[ "${LLVM_BIN_PATH}" != "/usr/bin" ]]; then
     echo "Configuring system-wide PATH in ${PROFILE_SCRIPT} to prioritize ${LLVM_BIN_PATH}..."
     sudo tee "${PROFILE_SCRIPT}" > /dev/null <<EOF
@@ -102,7 +119,9 @@ if [[ "${LLVM_BIN_PATH}" != "/usr/bin" ]]; then
 export PATH="${LLVM_BIN_PATH}:\$PATH"
 EOF
     sudo chmod +x "${PROFILE_SCRIPT}"
-    export PATH="${LLVM_BIN_PATH}:$PATH"
+    export PATH="${LLVM_BIN_PATH}:${PATH}"
+    hash -r
+    PATH_CHANGED=true
 else
     echo "Using default system path for LLVM tools. No profile script required."
 fi
@@ -155,4 +174,9 @@ if [[ -n "${MAJOR_VER}" && ! "${DETECTED_CLANG_VERSION}" =~ clang\ version\ ${MA
     echo "WARNING: Detected clang version doesn't match kernel build version (${MAJOR_VER}). Build might fail."
 else
     echo "LLVM toolchain setup successful for the current kernel."
+fi
+
+if [[ "${PATH_CHANGED}" == "true" ]]; then
+    echo "NOTE: Your current shell's PATH still reflects the previous LLVM environment."
+    echo "      Run 'exec bash -l' (or log out and back in) before building."
 fi
