@@ -1038,6 +1038,10 @@ sudo sync && sudo reboot
     * Sélectionnez **Audio menu** depuis le Main menu (Menu principal)
     * Sélectionnez **SHOW audio service**
     * Si vous ne voyez pas **roonbridge** sous les services activés, sélectionnez **ROONBRIDGE enable/disable**
+    * Si vous avez déjà terminé l'[Annexe 6](#19-annexe-6--optimisation-optionnelle-des-performances-en-temps-réel), l'activation de Roon Bridge peut réactiver l'ancien minuteur `rtapp`. Revenez au terminal et désactivez-le à nouveau :
+      ```bash
+      sudo systemctl disable --now rtapp.timer
+      ```
 
 4.  **Redémarrer les deux appareils :** Pour un démarrage propre, redémarrez le Target et le Host, dans cet ordre :
     ```bash
