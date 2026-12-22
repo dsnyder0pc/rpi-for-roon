@@ -2,12 +2,45 @@
 # Diretta Target USB Optimization for AudioLinux
 # Smart Hardware Detection & Dynamic IRQ Affinity
 # NOTE: Raspberry Pi 5 steers the USB IRQ itself; Raspberry Pi 4 can only
-# move the IRQ's handler thread (see below).
+# move the IRQ's handler thread (see below). Whichever board this runs on, it
+# leaves the boot-time settings for both, so a card or image built on one works
+# in the other. The settings for the absent board do nothing.
 
 ISO_CONFIG="/opt/configuration/isolated.conf"
 ISO_CORES="2,3"
 ISO_CORES_DASH="2-3"
 RPI4_UNIT="/etc/systemd/system/usb-irq-thread-isolation.service"
+
+# The Raspberry Pi 4 boot-time unit (see section 2). The condition makes
+# systemd skip it quietly on any other board.
+install_rpi4_unit() {
+    sudo tee "$RPI4_UNIT" > /dev/null <<EOF
+[Unit]
+Description=Pin the xHCI IRQ thread to the isolated audio cores (Raspberry Pi 4)
+ConditionFirmware=device-tree-compatible(brcm,bcm2711)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'for p in \$\$(pgrep -x "irq/[0-9]+-xhci_hcd"); do taskset -pc $ISO_CORES_DASH \$\$p || exit 1; done'
+RemainAfterExit=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    sudo systemctl daemon-reload
+    sudo systemctl enable usb-irq-thread-isolation.service > /dev/null 2>&1
+}
+
+# Name USB buses in DEVICES1. AudioLinux resolves the names to IRQs at every
+# boot, and a name missing from /proc/interrupts resolves to nothing.
+add_devices() {
+    for DEV in "$@"; do
+        if ! grep -qE "DEVICES1=.*(\"|[[:space:]])${DEV}([[:space:]]|\")" "$ISO_CONFIG"; then
+            sudo sed -i "/^DEVICES1=/ s/\"$/ $DEV\"/" "$ISO_CONFIG"
+            echo "Added device $DEV to config."
+        fi
+    done
+}
 
 echo "--- Diretta Target Smart USB Optimization ---"
 
@@ -48,20 +81,7 @@ if [[ "$MODEL" == *"Raspberry Pi 4"* ]]; then
         exit 1
     fi
 
-    sudo tee "$RPI4_UNIT" > /dev/null <<EOF
-[Unit]
-Description=Pin the xHCI IRQ thread to the isolated audio cores (Raspberry Pi 4)
-
-[Service]
-Type=oneshot
-ExecStart=/bin/sh -c 'for p in \$\$(pgrep -x "irq/[0-9]+-xhci_hcd"); do taskset -pc $ISO_CORES_DASH \$\$p || exit 1; done'
-RemainAfterExit=true
-
-[Install]
-WantedBy=multi-user.target
-EOF
-    sudo systemctl daemon-reload
-    sudo systemctl enable usb-irq-thread-isolation.service > /dev/null 2>&1
+    install_rpi4_unit
     if ! sudo systemctl restart usb-irq-thread-isolation.service; then
         echo "Error: Could not pin the xHCI IRQ thread."
         exit 1
@@ -70,6 +90,12 @@ EOF
     for P in $(pgrep -x 'irq/[0-9]+-xhci_hcd'); do
         echo "$(cat /proc/$P/comm) (pid $P) -> cores $(taskset -pc $P | awk '{print $NF}')"
     done
+
+    # For a Raspberry Pi 5: name both USB 2.0 buses, since the DAC could be on
+    # either one there.
+    if [ -f "$ISO_CONFIG" ] && grep -q "ISOLATED1=\"$ISO_CORES\"" "$ISO_CONFIG"; then
+        add_devices xhci-hcd:usb1 xhci-hcd:usb3
+    fi
     echo "Done. The boot-time unit reapplies this after every reboot."
     exit 0
 fi
@@ -122,14 +148,12 @@ if [ -f "$ISO_CONFIG" ] && grep -q "ISOLATED1=\"$ISO_CORES\"" "$ISO_CONFIG"; the
         fi
     done
 
-    for DEV in $TARGET_DEVS; do
-        if ! grep -qE "DEVICES1=.*(\"|[[:space:]])${DEV}([[:space:]]|\")" "$ISO_CONFIG"; then
-            sudo sed -i "/^DEVICES1=/ s/\"$/ $DEV\"/" "$ISO_CONFIG"
-            echo "Added device $DEV to config."
-        fi
-    done
+    add_devices $TARGET_DEVS
 
     sudo sed -i 's/  */ /g' "$ISO_CONFIG"
     sudo sed -i 's/="/="/g' "$ISO_CONFIG"
     echo "Done. persistent config updated."
 fi
+
+# 6. For a Raspberry Pi 4: systemd skips this unit at boot on this board
+install_rpi4_unit

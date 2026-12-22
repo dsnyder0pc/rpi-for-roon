@@ -2675,7 +2675,7 @@ sudo sync && sudo reboot
 ### Part 1: Diretta Target USB Path Isolation
 By default, even when CPU cores are isolated, USB interrupts may still compete for resources on the "noisy" system cores (0 and 1). This script dynamically identifies the specific USB controller your DAC is connected to and pins its hardware interrupts to your isolated audio cores (2 and 3).  On the Raspberry Pi 5, the USB controllers are managed by the RP1 chip, allowing us to steer hardware interrupts to specific cores.
 
-**Note:** On the Raspberry Pi 4, every USB port sits behind a single controller whose interrupt cannot be moved off core 0. The script detects this and instead pins the kernel thread that does the actual USB work to cores 2 and 3, then installs a small service that repeats this at every boot. Only a brief wake-up signal remains on core 0.
+**Note:** On the Raspberry Pi 4, every USB port sits behind a single controller whose interrupt cannot be moved off core 0. The script detects this and instead pins the kernel thread that does the actual USB work to cores 2 and 3, then installs a small service that repeats this at every boot. Only a brief wake-up signal remains on core 0. The script leaves the settings for both boards in place whichever one you run it on, so a card or image prepared on one also works in the other; the settings for the absent board do nothing.
 
 1.  Ensure your DAC is powered on and connected to the Target.
 2.  Start music playback to the Diretta Target. This ensures the script can detect active interrupt traffic; a Raspberry Pi 4 does not need it. If you don't have anything handy, you can run this command on the Host:
