@@ -9,7 +9,7 @@ Il **Diretta Host** si collegherà alla rete principale (per accedere al server 
 L'obiettivo è mantenere questa guida compatibile con il link di download ufficiale di AudioLinux attualmente fornito da Piero.
 
 **Validazione attuale:**
-Queste istruzioni sono state testate l'ultima volta con **AudioLinux V5** (Immagine: `audiolinux_pi4-pi5_540`, Versione Menu: `558`).
+Queste istruzioni sono state testate l'ultima volta con **AudioLinux V5** (Immagine: `audiolinux_pi4-pi5_550`, Versione Menu: `561`).
 
 **Nota sugli aggiornamenti:**
 Poiché AudioLinux è basato su Arch (una rolling release), una nuova installazione scaricherà sempre l'ultima versione assoluta del software. Una volta che il sistema è configurato e funzionante, avete due scelte:
@@ -187,7 +187,7 @@ Di seguito viene fornito un elenco completo dei materiali. Sebbene sia possibile
 
 Dopo la scrittura dell'immagine, è necessario configurare singolarmente ciascun Raspberry Pi per evitare conflitti di rete.
 
-La distinta dei materiali di questa guida usa un Raspberry Pi 5 sia per il Diretta Target (il dispositivo collegato al DAC) sia per il Diretta Host, ma i due ruoli sono indipendenti dall'hardware: Pi 4 verso Pi 4, Pi 4 verso Pi 5, Pi 5 verso Pi 4 e Pi 5 verso Pi 5 sono tutti supportati allo stesso modo, e ogni combinazione raggiunge lo stesso collegamento a MTU 10222. L'unica differenza riguarda l'[**Appendice 7**](#20-appendix-7-optional-irq-and-thread-optimizations): su un Pi 4 come Target sposta l'elaborazione USB sui core audio, ma l'interrupt USB vero e proprio resta sul core 0, perché l'hardware di quella scheda non ne consente lo spostamento. I Compute Module non sono stati provati. Configurerete prima l'Host.
+La distinta dei materiali di questa guida usa un Raspberry Pi 5 sia per il Diretta Target (il dispositivo collegato al DAC) sia per il Diretta Host, ma i due ruoli sono indipendenti dall'hardware: Pi 4 verso Pi 4, Pi 4 verso Pi 5, Pi 5 verso Pi 4 e Pi 5 verso Pi 5 sono tutti supportati allo stesso modo, e ogni combinazione raggiunge lo stesso collegamento a MTU 9000 con l'attuale kernel LTS. L'unica differenza riguarda l'[**Appendice 7**](#20-appendix-7-optional-irq-and-thread-optimizations): su un Pi 4 come Target sposta l'elaborazione USB sui core audio, ma l'interrupt USB vero e proprio resta sul core 0, perché l'hardware di quella scheda non ne consente lo spostamento. I Compute Module non sono stati provati. Configurerete prima l'Host.
 
 > **AVVERTIMENTO CRITICO:** Poiché entrambi i dispositivi vengono inizializzati con la stessa identica immagine, avranno valori di `machine-id` identici. Se accendete entrambi i dispositivi contemporaneamente mentre sono collegati alla stessa LAN, il vostro server DHCP assegnerà probabilmente loro lo stesso indirizzo IP, causando un conflitto di rete.
 >
@@ -902,7 +902,7 @@ sudo sync && sudo reboot
         Please type the card number (0,1,2...) you want to use:
         ?0
         ```
-    * Scegliete **4) Edit configuration**. Impostate `AlsaLatency=20` per un Target Raspberry Pi 5 o `AlsaLatency=40` per RPi4.
+    * Scegliete **4) Edit configuration**. Cambiate `AlsaLatency=10` in `AlsaLatency=40` su entrambe le schede. Il valore predefinito è troppo basso; 40 dà al DAC quattro periodi da 10 ms, cioè un numero intero di campioni a ogni frequenza PCM standard.
     * Scegliete **6) License**. Il sistema riprodurrà audio ad alta risoluzione (superiore a 48 kHz PCM) per 6 minuti in modalità di prova. Seguite il link e le istruzioni sullo schermo per acquistare e applicare la licenza completa per il supporto ad alta risoluzione. Questo richiede l'accesso a Internet configurato al punto 5.
     L'esempio seguente proviene da un Target senza licenza. Una volta applicata la licenza, al posto del link compare la parola `valid`.
         ```text
@@ -2900,15 +2900,15 @@ Dobbiamo forzare temporaneamente le interfacce di rete alla più grande MTU jumb
 sudo sh -c 'ip link set end0 down; sleep 2; for m in 10222 9000; do ip link set end0 mtu $m 2>/dev/null && break; done; ip link set end0 up'
 end0_mtu=$(ip link show dev end0 | awk '/mtu/ {print $5}')
 case "$end0_mtu" in
-  10222) echo "RIUSCITO: Questo kernel supporta la MTU 10222. Passare al passaggio 2." ;;
-  9000)  echo "RIUSCITO: Questo kernel supporta la MTU 9000. Passare al passaggio 2." ;;
+  10222) echo "RIUSCITO: Questo kernel accetta la MTU 10222. Passare al passaggio 2." ;;
+  9000)  echo "RIUSCITO: Questo kernel accetta la MTU 9000. Passare al passaggio 2." ;;
   *)     echo "ALT: Questo kernel non sembra supportare alcuna MTU jumbo." ;;
 esac
 ```
 
 *Se visualizzate "STOP" su **uno dei due** Host o Target, non procedete. Nel vostro kernel manca la patch richiesta.*
 
-*Le due macchine non devono concordare qui. Questo passaggio riporta ciò che ciascun **kernel** accetterà: con il kernel che queste immagini portano con sé, entrambe le schede raggiungono 10222, mentre un Pi 4 su un kernel più vecchio si ferma a 9000 o meno. I passaggi 2 e 3 fissano la coppia su un unico livello mettendo alla prova il collegamento stesso.*
+*Le due macchine non devono concordare qui. Questo passaggio riporta ciò che ciascun **kernel** accetterà: entrambe le schede accettano 10222 con l'attuale kernel LTS, mentre un Pi 4 su un kernel più vecchio si ferma a 9000 o meno. Che una MTU venga accettata non significa che il collegamento la trasporti, perciò i passaggi 2 e 3 fissano la coppia sul livello più alto che supera una prova del collegamento stesso. Il risultato dipende dalla velocità del collegamento: eseguite questi passaggi con il collegamento alla velocità a cui ascoltate, cioè 100 Mbps se avete completato l'[**Appendice 8**](#21-appendix-8-optional-purist-network-speeds), e con Super Purist disattivato. Se in seguito cambiate quella velocità, eseguite di nuovo questa appendice.*
 
 ---
 
@@ -2917,8 +2917,13 @@ esac
 Accedete via SSH al Target (`diretta-target`) e incollate il seguente blocco.
 
 ```bash
-# 1. Rilevare la più grande MTU che questo collegamento trasporterà davvero
+# 1. Attendere che il collegamento si stabilizzi dopo il passaggio 1, poi rilevare la più grande MTU che trasporta
 echo "Test della capacità del collegamento in corso..."
+for _ in {1..10}; do
+  ping -c 1 -w 1 host &>/dev/null && break
+  sleep 1
+done
+
 if ping -c 1 -w 1 -M "do" -s 10194 host &>/dev/null; then
   NEW_MTU=10222
   echo "SUCCESS: MTU 10222 supported."
@@ -2974,10 +2979,12 @@ EOF
 Accedete via SSH all'Host (`diretta-host`) e incollate il seguente blocco. Questo analizzerà il collegamento, configurerà le impostazioni di rete permanenti e aggiornerà Diretta.
 
 ```bash
-# 1. Rilevare la più grande MTU che questo collegamento trasporterà davvero
+# 1. Attendere che il collegamento si stabilizzi, poi rilevare la più grande MTU che trasporta
 echo "Test della capacità del collegamento in corso..."
-# Lascia al collegamento un momento per stabilizzarsi dopo la modifica manuale della MTU
-sleep 2
+for _ in {1..10}; do
+  ping -c 1 -w 1 target &>/dev/null && break
+  sleep 1
+done
 
 if ping -c 1 -w 1 -M "do" -s 10194 target &>/dev/null; then
   NEW_MTU=10222
@@ -3047,7 +3054,7 @@ EOF
 ```
 
 #### **Passaggio 4:** Riavviare per applicare le modifiche alla MTU
-Riavviate prima il Target, poi l'Host:
+Riavviate **entrambe** le macchine, prima il Target, poi l'Host. Non saltate questo passaggio: un Raspberry Pi 5 rifiuta di cambiare la MTU mentre `end0` è attiva (`networkctl reload` registra `Device or resource busy`), quindi il nuovo valore di `MTUBytes` ha effetto solo all'avvio successivo:
 ```bash
 sudo sync && sudo reboot
 ```
@@ -3077,11 +3084,11 @@ sudo sync && sudo reboot
 >
 > **10222 è un tetto hardware, non un numero tondo.** Il driver `macb` del Raspberry Pi 5 ha un buffer di ricezione da 10240 byte; sottraete i 14 byte di intestazione Ethernet e i 4 byte di FCS e restano 10222. È dunque la più grande MTU che un Pi 5 accetterà, e quindi il valore più alto su cui qualsiasi coppia che ne comprenda uno possa accordarsi. Un Pi 4 su un kernel attuale ne annuncia molta di più — 16347 — ma questa guida declina deliberatamente quel margine: arriva in una fascia in cui i frame sovradimensionati si corrompono in silenzio anziché essere rifiutati, e non compra alcun formato che questa piattaforma possa riprodurre. 10222 è il tetto che questo progetto supporta finché un kernel non si dimostri stabile al di sopra su **entrambe** le schede.
 >
-> The 10222 tier was measured on a Pi 5 Host and Pi 4 Target at both of the speeds these modes use. At 100 Mb/s: 12,000 single frames at 10194 bytes with none lost, sustained bursts at line rate in both directions, and no error counter moving at either end. At 10 Mb/s in Super Purist: a further 1,000 with none lost, round-tripping in 16.607 ms against the 16.39 ms that 10222 bytes of pure serialization predicts, with a standard deviation of six microseconds — nothing was ever retried or requeued. This matters even though Super Purist cannot use the bandwidth, because the MTU persists across a mode change: the link stays at 10222 while running at 10 Mb/s, so the tier has to be safe there regardless. It has not been soaked at 1 Gb/s, which is the Standard-mode speed on a system that has not applied [**Appendix 8**](#21-appendix-8-optional-purist-network-speeds).
+> Il livello 10222 è stato misurato sul kernel `6.18.50-2`, con un Pi 5 come Host e un Pi 4 come Target, a entrambe le velocità usate da queste modalità. A 100 Mbps: 12 000 frame singoli da 10194 byte senza perderne nessuno, burst sostenuti alla velocità massima della linea in entrambe le direzioni e nessun contatore di errori in movimento a nessuna delle due estremità. A 10 Mbps in Super Purist: altri 2000, mille in ciascuna direzione, senza perderne nessuno — con un tempo di andata e ritorno di 16.607 ms in un verso e 16.617 ms nell'altro, contro i 16.39 ms previsti dalla pura serializzazione di 10222 byte, con deviazioni standard di sei e sette microsecondi. Nulla è mai stato ritrasmesso o rimesso in coda, e le due direzioni concordano entro 10 µs. Questo conta anche se Super Purist non può sfruttare la banda, perché la MTU persiste al cambio di modalità: il collegamento resta a 10222 mentre funziona a 10 Mbps, quindi il livello deve essere sicuro lì in ogni caso. Su quel kernel non è stato sottoposto a una prova prolungata a 1 Gbps, che è la velocità della modalità Standard su un sistema che non ha applicato l'[**Appendice 8**](#21-appendix-8-optional-purist-network-speeds).
 >
 > **Perché 3824 e non 3840?** Sono lo stesso buffer del driver misurato su due livelli diversi, e nessuno dei due è mai stato una proprietà del silicio. Nei kernel dell'epoca il driver `bcmgenet` del Raspberry Pi 4 impostava la soglia di ricezione a `0xF0` in unità da 16 byte: un **buffer di ricezione da 3840 byte**. Sottraendo i 2 byte di riempimento per l'allineamento e i 14 byte dell'intestazione Ethernet si ottengono **3824**, la più grande MTU di livello 3 che vi rientra; il livello 2032 è la stessa aritmetica sul buffer originale da 2048 byte.
 >
-> Questi livelli esistono perché quelle erano le più grandi MTU che il kernel dell'epoca trasportava su un Pi 4, non perché la scheda non potesse fare di meglio. Il kernel realtime AudioLinux LTS porta ora una patch che spinge lo stesso hardware ben oltre **9000**, senza modifiche al bootloader o alla EEPROM: il LTS che queste immagini portano con sé (`6.18.50-2`) annuncia 16347 su un Pi 4, dei quali questa guida usa **10222**. Così la scala dei passaggi 2 e 3 trova 10222 su entrambe le schede dove un tempo si fermava a 3824, e queste immagini vengono già consegnate a quel livello. Fate però attenzione a quale kernel installate: la patch è arrivata in modo disomogeneo. Il più recente `7.1.8-1` porta solo la patch 2032, per cui scegliere *Audiolinux last RT LTO* nell'aggiornamento del kernel costa tre livelli a un Pi 4 e fa scendere il `CycleTime` da 1500 µs a 696 µs. Un Pi 5 raggiunge 10222 con ognuno di essi, perché il suo tetto è una proprietà della scheda e non della patch. Ecco perché i livelli inferiori restano documentati: un kernel patchato in parte, o per nulla, si ferma ancora dove si è sempre fermato.
+> Questi livelli esistono perché quelle erano le più grandi MTU che il kernel dell'epoca trasportava su un Pi 4, non perché la scheda non potesse fare di meglio. Il kernel realtime AudioLinux LTS porta ora una patch che spinge lo stesso hardware ben oltre **3824**, senza modifiche al bootloader o alla EEPROM, ma fin dove dipende dal kernel e dalla velocità del collegamento. `6.18.50-2` e `6.18.53-1` trasportavano **10222** a 100 Mbps. `6.18.67-1`, il kernel LTS di AudioLinux `550`, accetta ancora 10222 al passaggio 1 su entrambe le schede, ma a 100 Mbps i frame più grandi arrivano corrotti e vengono scartati, quindi la scala dei passaggi 2 e 3 si ferma a **9000**. Misurato su una coppia di Pi 5 con 25 ping per dimensione: a 100 Mbps sono arrivati tutti e 25 a MTU 9058, 8 a 9088 e nessuno da 9128 in su, mentre a 10 Mbps e a 1 Gbps sono arrivati tutti e 25 anche a 10222. Fermarsi a 9000 costa solo i 32 bit a 768 kHz, che tornano a due frame per ciclo; il `CycleTime` resta a 1500 µs, e tutto fino a DSD512 e 2xDXD entra ancora in uno solo. Fate però attenzione a quale kernel installate: la patch è arrivata in modo disomogeneo. Il più recente `7.1.8-1` porta solo la patch 2032, per cui scegliere *Audiolinux last RT LTO* nell'aggiornamento del kernel costa due livelli a un Pi 4 e fa scendere il `CycleTime` da 1500 µs a 696 µs. Ecco perché tutti e quattro i livelli restano documentati: i passaggi 2 e 3 provano il collegamento dal vivo e prendono il livello più alto che il vostro kernel e il vostro hardware trasportano davvero.
 >
 > Qualunque livello raggiungiate, non impostate mai una MTU a mano. Il driver accetta valori che in realtà non è in grado di ricevere, poi scarta in silenzio ogni frame a dimensione piena, lasciando un collegamento che sembra attivo ma non trasporta musica. Il passaggio 1 conferma il supporto del kernel, che è necessario ma non sufficiente; solo la scala di ping dei passaggi 2 e 3 trova il tetto reale. Quel divario è più ampio di un tempo: un kernel di Pi 4 che annuncia 16347 accetterà qualsiasi valore fino a quella soglia, comprese diverse migliaia di byte che il collegamento non può realmente trasportare. (Dettaglio upstream: [raspberrypi/linux#5561](https://github.com/raspberrypi/linux/issues/5561).)
 >
@@ -3170,7 +3177,7 @@ Il processo di aggiornamento del sistema richiede una sequenza rigorosa per gara
 4. Selezionate **SELECT/UPDATE kernel**. Scegliete l'esatta versione del kernel raccomandata in precedenza al [**Passaggio 4**](#44-run-system-and-menu-updates).
 5. Riapplicate la correzione del `motd` descritta nella [**Sezione 5.1**](#51-pre-configure-the-diretta-host) sull'**Host**.
 6. Riapplicate la patch `sudoers` descritta nella [**Sezione 7.2**](#72-correct-sudoers-rule-precedence) su **entrambi** il Target e l'Host.
-7. Riavviate prima il Target, seguito dall'Host.
+7. Riavviate prima il Target, seguito dall'Host. Se avete completato l'[**Appendice 9**](#22-appendix-9-optional-jumbo-frames-optimization), eseguitela di nuovo per intero adesso, prima di continuare: un nuovo kernel può trasportare una MTU più piccola di quella che avete configurato e, finché non lo fate, i trasferimenti di grandi dimensioni sul collegamento possono bloccarsi e la musica può non partire.
 8. Una volta tornati online, eseguite nuovamente lo script "Configurare la toolchain del compilatore compatibile" dal [**Passaggio 8**](#8-installazione-e-configurazione-del-software-diretta) su **entrambi** il Target e l'Host.
 9. Sul **Target**, eseguite il passaggio di installazione/aggiornamento di Diretta dettagliato nella [**Sezione 8.1**](#81-on-the-diretta-target).
 10. Sull'**Host**, eseguite il passaggio di installazione/aggiornamento di Diretta dettagliato nella [**Sezione 8.2**](#82-on-the-diretta-host).

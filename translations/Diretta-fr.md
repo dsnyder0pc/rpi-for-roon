@@ -9,7 +9,7 @@ Le **Host Diretta** se connectera à votre réseau principal (pour accéder à v
 Mon objectif est de maintenir ce guide compatible avec le lien de téléchargement officiel actuel d'AudioLinux fourni par Piero.
 
 **Validation actuelle :**
-Ces instructions ont été testées pour la dernière fois avec **AudioLinux V5** (Image : `audiolinux_pi4-pi5_540`, Version du menu : `558`).
+Ces instructions ont été testées pour la dernière fois avec **AudioLinux V5** (Image : `audiolinux_pi4-pi5_550`, Version du menu : `561`).
 
 **Note concernant les mises à jour :**
 Comme AudioLinux est basé sur Arch (une rolling release), une nouvelle installation téléchargera toujours les logiciels les plus récents. Une fois que votre système fonctionne à merveille, vous avez deux choix :
@@ -187,7 +187,7 @@ Une liste complète des composants est fournie ci-dessous. Bien que d'autres pi�
 
 Après le flashage, vous devez configurer chaque Raspberry Pi individuellement pour éviter les conflits réseau.
 
-La nomenclature de ce guide utilise un Raspberry Pi 5 pour le Target Diretta (l'appareil connecté à votre DAC) comme pour le Host Diretta, mais les deux rôles sont indépendants du matériel : Pi 4 vers Pi 4, Pi 4 vers Pi 5, Pi 5 vers Pi 4 et Pi 5 vers Pi 5 sont tous également pris en charge, et chaque combinaison atteint le même lien en MTU 10222. Seule différence, l'[**Annexe 7**](#20-appendix-7-optional-irq-and-thread-optimizations) : sur un Target Pi 4, elle déplace le traitement USB vers les cœurs audio, mais l'interruption USB elle-même reste sur le cœur 0, car le matériel de cette carte ne permet pas de la déplacer. Les Compute Modules ne sont pas testés. Vous configurerez le Host en premier.
+La nomenclature de ce guide utilise un Raspberry Pi 5 pour le Target Diretta (l'appareil connecté à votre DAC) comme pour le Host Diretta, mais les deux rôles sont indépendants du matériel : Pi 4 vers Pi 4, Pi 4 vers Pi 5, Pi 5 vers Pi 4 et Pi 5 vers Pi 5 sont tous également pris en charge, et chaque combinaison atteint le même lien en MTU 9000 sur le noyau LTS actuel. Seule différence, l'[**Annexe 7**](#20-appendix-7-optional-irq-and-thread-optimizations) : sur un Target Pi 4, elle déplace le traitement USB vers les cœurs audio, mais l'interruption USB elle-même reste sur le cœur 0, car le matériel de cette carte ne permet pas de la déplacer. Les Compute Modules ne sont pas testés. Vous configurerez le Host en premier.
 
 > **AVERTISSEMENT CRUCIAL :** Étant donné que les deux appareils sont flashés à partir de la même image, ils auront des valeurs `machine-id` identiques. Si vous allumez les deux appareils en même temps alors qu'ils sont connectés au même réseau local, votre serveur DHCP leur attribuera probablement la même adresse IP, provoquant un conflit réseau.
 >
@@ -902,7 +902,7 @@ sudo sync && sudo reboot
         Please type the card number (0,1,2...) you want to use:
         ?0
         ```
-    * Choisissez **4) Edit configuration**. Réglez `AlsaLatency=20` pour un Target Raspberry Pi 5 ou `AlsaLatency=40` pour un RPi4.
+    * Choisissez **4) Edit configuration**. Remplacez `AlsaLatency=10` par `AlsaLatency=40` sur l'une ou l'autre carte. La valeur d'origine est trop basse ; 40 donne au DAC quatre périodes de 10 ms, soit un nombre entier d'échantillons à toutes les fréquences PCM standard.
     * Choisissez **6) License**. Le système lira de l'audio haute résolution (supérieur à 48 kHz PCM) pendant 6 minutes en mode d'évaluation. Suivez le lien et les instructions à l'écran pour acheter et appliquer votre licence complète pour la prise en charge de la haute résolution. Cela nécessite l'accès Internet que nous avons configuré à l'étape 5.
     L'exemple ci-dessous provient d'un Target sans licence. Une fois la licence appliquée, le mot `valid` apparaît à la place du lien.
         ```text
@@ -2908,7 +2908,7 @@ esac
 
 *Si vous voyez « STOP » sur le Host **ou** le Target, ne continuez pas. Votre noyau ne dispose pas du patch requis.*
 
-*Les deux machines n'ont pas besoin de concorder ici. Cette étape indique ce que chaque **noyau** acceptera : avec le noyau que ces images embarquent, les deux cartes atteignent 10222, tandis qu'un Pi 4 sur un noyau plus ancien s'arrête à 9000 ou moins. Les étapes 2 et 3 fixent la paire sur un seul palier en testant le lien lui-même.*
+*Les deux machines n'ont pas besoin de concorder ici. Cette étape indique ce que chaque **noyau** acceptera : les deux cartes acceptent 10222 sur le noyau LTS actuel, tandis qu'un Pi 4 sur un noyau plus ancien s'arrête à 9000 ou moins. Qu'une MTU soit acceptée ne signifie pas que le lien la transportera ; les étapes 2 et 3 fixent donc la paire sur le plus grand palier qui réussit un test du lien lui-même. Ce résultat dépend de la vitesse du lien : exécutez ces étapes avec le lien à la vitesse à laquelle vous écoutez, soit 100 Mbps si vous avez terminé l'[**Annexe 8**](#21-appendix-8-optional-purist-network-speeds), et avec Super Purist désactivé. Si vous changez cette vitesse plus tard, exécutez de nouveau cette annexe.*
 
 ---
 
@@ -2917,8 +2917,13 @@ esac
 Connectez-vous en SSH au Target (`diretta-target`) et collez le bloc suivant.
 
 ```bash
-# 1. Détecter la plus grande MTU que ce lien transportera réellement
+# 1. Attendre que le lien se stabilise après l'étape 1, puis détecter la plus grande MTU qu'il transporte
 echo "Test de la capacité de la liaison..."
+for _ in {1..10}; do
+  ping -c 1 -w 1 host &>/dev/null && break
+  sleep 1
+done
+
 if ping -c 1 -w 1 -M "do" -s 10194 host &>/dev/null; then
   NEW_MTU=10222
   echo "SUCCESS: MTU 10222 supported."
@@ -2974,10 +2979,12 @@ EOF
 Connectez-vous en SSH au Host (`diretta-host`) et collez le bloc suivant. Il testera la liaison, configurera les paramètres réseau permanents et mettra à jour Diretta.
 
 ```bash
-# 1. Détecter la plus grande MTU que ce lien transportera réellement
+# 1. Attendre que le lien se stabilise, puis détecter la plus grande MTU qu'il transporte
 echo "Test de la capacité de la liaison..."
-# Laisser le temps à la liaison de se stabiliser après le changement manuel de MTU
-sleep 2
+for _ in {1..10}; do
+  ping -c 1 -w 1 target &>/dev/null && break
+  sleep 1
+done
 
 if ping -c 1 -w 1 -M "do" -s 10194 target &>/dev/null; then
   NEW_MTU=10222
@@ -3047,7 +3054,7 @@ EOF
 ```
 
 #### **Étape 4 :** Redémarrer pour prendre en compte les changements de MTU
-Redémarrez d'abord le Target, puis le Host :
+Redémarrez **les deux** machines, d'abord le Target, puis le Host. Ne sautez pas cette étape : un Raspberry Pi 5 refuse de changer la MTU tant que `end0` est active (`networkctl reload` consigne `Device or resource busy`), si bien que la nouvelle valeur de `MTUBytes` ne prend effet qu'au prochain démarrage :
 ```bash
 sudo sync && sudo reboot
 ```
@@ -3077,11 +3084,11 @@ sudo sync && sudo reboot
 >
 > **10222 est un plafond matériel, pas un chiffre rond.** Le pilote `macb` du Raspberry Pi 5 dispose d'un tampon de réception de 10240 octets ; retirez les 14 octets d'en-tête Ethernet et les 4 octets de FCS, et il reste 10222. C'est donc la plus grande MTU qu'un Pi 5 acceptera, et par conséquent la valeur la plus élevée sur laquelle toute paire en comportant un puisse s'accorder. Un Pi 4 sur un noyau actuel en annonce bien davantage — 16347 — mais ce guide décline délibérément cette marge : elle atteint une plage où les trames surdimensionnées se corrompent en silence au lieu d'être refusées, et elle n'achète aucun format que cette plateforme puisse lire. 10222 est le plafond que ce projet prend en charge jusqu'à ce qu'un noyau se montre stable au-dessus sur les **deux** cartes.
 >
-> The 10222 tier was measured on a Pi 5 Host and Pi 4 Target at both of the speeds these modes use. At 100 Mb/s: 12,000 single frames at 10194 bytes with none lost, sustained bursts at line rate in both directions, and no error counter moving at either end. At 10 Mb/s in Super Purist: a further 1,000 with none lost, round-tripping in 16.607 ms against the 16.39 ms that 10222 bytes of pure serialization predicts, with a standard deviation of six microseconds — nothing was ever retried or requeued. This matters even though Super Purist cannot use the bandwidth, because the MTU persists across a mode change: the link stays at 10222 while running at 10 Mb/s, so the tier has to be safe there regardless. It has not been soaked at 1 Gb/s, which is the Standard-mode speed on a system that has not applied [**Appendix 8**](#21-appendix-8-optional-purist-network-speeds).
+> Le palier 10222 a été mesuré sur le noyau `6.18.50-2`, avec un Pi 5 comme Host et un Pi 4 comme Target, aux deux vitesses qu'utilisent ces modes. À 100 Mbps : 12 000 trames isolées de 10194 octets sans aucune perte, des rafales soutenues au débit maximal de la ligne dans les deux sens, et aucun compteur d'erreurs en mouvement à l'une ou l'autre extrémité. À 10 Mbps en Super Purist : 2000 de plus, mille dans chaque sens, sans aucune perte — avec un aller-retour de 16.607 ms dans un sens et de 16.617 ms dans l'autre, contre les 16.39 ms que prévoit la seule sérialisation de 10222 octets, et des écarts types de six et sept microsecondes. Rien n'a jamais été retransmis ni remis en file, et les deux sens concordent à 10 µs près. Cela compte même si Super Purist ne peut pas exploiter la bande passante, car la MTU persiste lors d'un changement de mode : le lien reste à 10222 tout en fonctionnant à 10 Mbps, le palier doit donc y être sûr dans tous les cas. Sur ce noyau, il n'a pas subi de test prolongé à 1 Gbps, la vitesse du Mode Standard sur un système qui n'a pas appliqué l'[**Annexe 8**](#21-appendix-8-optional-purist-network-speeds).
 >
 > **Pourquoi 3824 et non 3840 ?** Ce sont deux mesures du même tampon du pilote, prises à deux couches différentes, et aucune n'a jamais été une propriété du silicium. Dans les noyaux de l'époque, le pilote `bcmgenet` du Raspberry Pi 4 fixait son seuil de réception à `0xF0` par unités de 16 octets, soit un **tampon de réception de 3840 octets**. Retirez les 2 octets de remplissage d'alignement et les 14 octets de l'en-tête Ethernet et il reste **3824**, la plus grande MTU de niveau 3 qui tienne ; le palier 2032 est le même calcul sur le tampon d'origine de 2048 octets.
 >
-> Ces paliers existent parce que c'étaient les plus grandes MTU que le noyau de l'époque transportait sur un Pi 4 — non parce que la carte ne pouvait pas faire mieux. Le noyau temps réel AudioLinux LTS embarque désormais un correctif qui emmène le même matériel bien au-delà de **9000**, sans changement de bootloader ni d'EEPROM : le LTS que ces images embarquent (`6.18.50-2`) annonce 16347 sur un Pi 4, dont ce guide utilise **10222**. Ainsi l'échelle des étapes 2 et 3 trouve 10222 sur les deux cartes là où elle s'arrêtait autrefois à 3824, et ces images sont déjà livrées à ce palier. Attention toutefois au noyau que vous installez : le correctif a été déployé de façon inégale. Le plus récent `7.1.8-1` ne porte que le correctif 2032, si bien que choisir *Audiolinux last RT LTO* dans le gestionnaire de noyau coûte trois paliers à un Pi 4 et fait passer le `CycleTime` de 1500 µs à 696 µs. Un Pi 5 atteint 10222 sur n'importe lequel d'entre eux, car son plafond est une propriété de la carte et non du correctif. C'est pourquoi les paliers inférieurs restent documentés : un noyau partiellement corrigé, ou pas du tout, s'arrête toujours là où il s'est toujours arrêté.
+> Ces paliers existent parce que c'étaient les plus grandes MTU que le noyau de l'époque transportait sur un Pi 4 — non parce que la carte ne pouvait pas faire mieux. Le noyau temps réel AudioLinux LTS embarque désormais un correctif qui emmène le même matériel bien au-delà de **3824**, sans changement de bootloader ni d'EEPROM, mais jusqu'où dépend du noyau et de la vitesse du lien. `6.18.50-2` et `6.18.53-1` transportaient **10222** à 100 Mbps. `6.18.67-1`, le noyau LTS d'AudioLinux `550`, accepte toujours 10222 à l'étape 1 sur les deux cartes, mais à 100 Mbps les plus grandes trames arrivent corrompues et sont rejetées, si bien que l'échelle des étapes 2 et 3 s'arrête à **9000**. Mesuré sur une paire de Pi 5 avec 25 pings par taille : à 100 Mbps, les 25 sont arrivés à la MTU 9058, 8 à 9088 et aucun à partir de 9128, tandis qu'à 10 Mbps et à 1 Gbps les 25 sont arrivés même à 10222. S'arrêter à 9000 ne coûte que le 768 kHz 32 bits, qui repasse à deux trames par cycle ; le `CycleTime` reste à 1500 µs, et tout jusqu'au DSD512 et au 2xDXD tient encore en une seule. Attention toutefois au noyau que vous installez : le correctif a été déployé de façon inégale. Le plus récent `7.1.8-1` ne porte que le correctif 2032, si bien que choisir *Audiolinux last RT LTO* dans le gestionnaire de noyau coûte deux paliers à un Pi 4 et fait passer le `CycleTime` de 1500 µs à 696 µs. C'est pourquoi les quatre paliers restent documentés : les étapes 2 et 3 testent le lien en direct et retiennent le plus grand palier que votre noyau et votre matériel transportent réellement.
 >
 > Quel que soit le palier auquel vous aboutissez, ne réglez jamais une MTU à la main. Le pilote accepte des valeurs qu'il ne peut pas réellement recevoir, puis rejette silencieusement chaque trame pleine taille, laissant un lien qui paraît actif mais ne transporte aucune musique. L'étape 1 confirme la prise en charge par le noyau, ce qui est nécessaire mais pas suffisant ; seule l'échelle de pings des étapes 2 et 3 trouve le vrai plafond. Cet écart est plus large qu'avant : un noyau de Pi 4 qui annonce 16347 acceptera n'importe quelle valeur jusque-là, y compris plusieurs milliers d'octets que le lien ne peut pas réellement transporter. (Détail amont : [raspberrypi/linux#5561](https://github.com/raspberrypi/linux/issues/5561).)
 >
@@ -3170,7 +3177,7 @@ Le processus de mise à jour du système nécessite une séquence stricte pour g
 4. Sélectionnez **SELECT/UPDATE kernel**. Choisissez la version exacte du noyau recommandée précédemment à l'[**Étape 4**](#44-run-system-and-menu-updates).
 5. Réappliquez le correctif `motd` de la [**Section 5.1**](#51-pre-configure-the-diretta-host) sur le **Host**.
 6. Réappliquez le correctif `sudoers` de la [**Section 7.2**](#72-correct-sudoers-rule-precedence) sur le Target **et** le Host.
-7. Redémarrez le Target en premier, puis le Host.
+7. Redémarrez le Target en premier, puis le Host. Si vous avez terminé l'[**Annexe 9**](#22-appendix-9-optional-jumbo-frames-optimization), exécutez-la de nouveau en entier maintenant, avant de continuer : un nouveau noyau peut transporter une MTU plus petite que celle que vous avez configurée et, tant que ce n'est pas fait, les gros transferts sur le lien peuvent se bloquer et la musique peut ne pas se lancer.
 8. Une fois de retour en ligne, réexécutez le script « Configure Compatible Compiler Toolchain » de l'[**Étape 8**](#8-installation-et-configuration-du-logiciel-diretta) sur le Target **et** le Host.
 9. Sur le **Target**, exécutez l'étape d'installation/mise à jour de Diretta détaillée à la [**Section 8.1**](#81-on-the-diretta-target).
 10. Sur le **Host**, exécutez l'étape d'installation/mise à jour de Diretta détaillée à la [**Section 8.2**](#82-on-the-diretta-host).

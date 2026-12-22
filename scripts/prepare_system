@@ -224,11 +224,10 @@ if [ -d "/opt/diretta-alsa-target" ]; then
         # The MTU is deliberately NOT set here. Appendix 9 probes the link and
         # writes EtherMTU, ExtEtherMTU and MTUBytes from what it measured; this
         # script used to overwrite all three with a hardcoded 9000 so that a
-        # mixed RPi4/RPi5 fleet shipped one tier. That reason is gone -- both
-        # boards carry 10222 on the kernel these images ship -- and normalising
-        # down would now hand an RPi5 pair a smaller tier than their hardware
-        # reached, then ask them to re-run Appendix 9 to get it back. A probed
-        # value is a finding; a constant here would only be an assumption.
+        # mixed RPi4/RPi5 fleet shipped one tier. A constant goes stale in either
+        # direction as kernels move: at 100 Mb/s 6.18.50-2 carried 10222, and
+        # 6.18.67-1 carries only 9000. A probed value is a finding; a constant
+        # here would only be an assumption.
         update_config_key "$TARGET_CONF" "TrgetName" "AnCaolas Link"
         update_config_key "$TARGET_CONF" "VolumeCtl" "enable"
         update_config_key "$TARGET_CONF" "AlsaLatency" "40"

@@ -9,7 +9,7 @@ The **Diretta Host** will connect to your main network (to access your music ser
 I aim to keep this guide compatible with the current official AudioLinux download link provided by Piero.
 
 **Current Validation:**
-These instructions were last tested with **AudioLinux V5** (Image: `audiolinux_pi4-pi5_540`, Menu Version: `558`).
+These instructions were last tested with **AudioLinux V5** (Image: `audiolinux_pi4-pi5_550`, Menu Version: `561`).
 
 **A Note on Updates:**
 Because AudioLinux is based on Arch (a rolling release), a fresh install will always pull the absolute latest software. Once your system is singing, you have two choices:
@@ -187,7 +187,7 @@ A complete bill of materials is provided below. While other parts can be substit
 
 After flashing, you must configure each Raspberry Pi individually to avoid network conflicts.
 
-This guide's parts list uses a Raspberry Pi 5 for both the Diretta Target (the device connected to your DAC) and the Diretta Host, but the two roles are hardware agnostic: Pi 4 to Pi 4, Pi 4 to Pi 5, Pi 5 to Pi 4 and Pi 5 to Pi 5 are all equally supported, and every combination reaches the same MTU 10222 link. The one difference is in [**Appendix 7**](#20-appendix-7-optional-irq-and-thread-optimizations): on a Pi 4 Target it moves the USB processing onto the audio cores, but the USB interrupt itself stays on core 0, because that board's hardware does not allow it to move. Compute Modules are untested. You will configure the Host first.
+This guide's parts list uses a Raspberry Pi 5 for both the Diretta Target (the device connected to your DAC) and the Diretta Host, but the two roles are hardware agnostic: Pi 4 to Pi 4, Pi 4 to Pi 5, Pi 5 to Pi 4 and Pi 5 to Pi 5 are all equally supported, and every combination reaches the same MTU 9000 link on the current LTS kernel. The one difference is in [**Appendix 7**](#20-appendix-7-optional-irq-and-thread-optimizations): on a Pi 4 Target it moves the USB processing onto the audio cores, but the USB interrupt itself stays on core 0, because that board's hardware does not allow it to move. Compute Modules are untested. You will configure the Host first.
 
 > **CRITICAL WARNING:** Because both devices are flashed from the exact same image, they will have identical `machine-id` values. If you power both devices on at the same time while connected to the same LAN, your DHCP server will likely assign them the same IP address, causing a network conflict.
 >
@@ -902,7 +902,7 @@ sudo sync && sudo reboot
         Please type the card number (0,1,2...) you want to use:
         ?0
         ```
-    * Choose **4) Edit configuration**. Set `AlsaLatency=20` for a Raspberry Pi 5 Target or `AlsaLatency=40` for RPi4.
+    * Choose **4) Edit configuration**. Change `AlsaLatency=10` to `AlsaLatency=40` on either board. The stock value is too low; 40 gives the DAC four 10 ms periods, which is a whole number of samples at every standard PCM rate.
     * Choose **6) License**. The system will play hi-res (greater than 48 kHz PCM audio) for 6 minutes in trial mode. Follow the on-screen link and instructions to purchase and apply your full license for hi-res support. This requires the internet access we configured in step 5.
     The example below is from an unlicensed Target. Once the license is applied, the word `valid` appears in place of the link.
         ```text
@@ -2900,15 +2900,15 @@ We must temporarily force the network interfaces to the largest jumbo MTU this k
 sudo sh -c 'ip link set end0 down; sleep 2; for m in 10222 9000; do ip link set end0 mtu $m 2>/dev/null && break; done; ip link set end0 up'
 end0_mtu=$(ip link show dev end0 | awk '/mtu/ {print $5}')
 case "$end0_mtu" in
-  10222) echo "SUCCESS: This kernel carries MTU 10222. Proceed to Step 2." ;;
-  9000)  echo "SUCCESS: This kernel carries MTU 9000. Proceed to Step 2." ;;
+  10222) echo "SUCCESS: This kernel accepts MTU 10222. Proceed to Step 2." ;;
+  9000)  echo "SUCCESS: This kernel accepts MTU 9000. Proceed to Step 2." ;;
   *)     echo "STOP: This kernel does not appear to carry any jumbo MTU." ;;
 esac
 ```
 
 *If you see "STOP" on **either** Host or Target, do not proceed. Your kernel is missing the required patch.*
 
-*The two machines need not agree here. This step reports what each **kernel** will accept: on the kernel these images ship, both boards reach 10222, while a Pi 4 on an older kernel stops at 9000 or lower. Steps 2 and 3 settle the pair on a single tier by testing the link itself.*
+*The two machines need not agree here. This step reports what each **kernel** will accept: both boards accept 10222 on the current LTS kernel, while a Pi 4 on an older kernel stops at 9000 or lower. Accepting an MTU does not mean the link will carry it, so Steps 2 and 3 settle the pair on the largest tier that passes a test of the link itself. That result depends on link speed: run these steps with the link at the speed you listen at, which is 100 Mb/s if you completed [**Appendix 8**](#21-appendix-8-optional-purist-network-speeds), with Super Purist turned off. If you change that speed later, run this appendix again.*
 
 ---
 
@@ -2917,8 +2917,13 @@ esac
 SSH into the Target (`diretta-target`) and paste the following block.
 
 ```bash
-# 1. Detect the largest MTU this link will actually carry
+# 1. Wait for the link to settle after Step 1, then detect the largest MTU it carries
 echo "Testing Link Capability..."
+for _ in {1..10}; do
+  ping -c 1 -w 1 host &>/dev/null && break
+  sleep 1
+done
+
 if ping -c 1 -w 1 -M "do" -s 10194 host &>/dev/null; then
   NEW_MTU=10222
   echo "SUCCESS: MTU 10222 supported."
@@ -2974,10 +2979,12 @@ EOF
 SSH into the Host (`diretta-host`) and paste the following block. It will probe the link, configure the permanent network settings, and update Diretta.
 
 ```bash
-# 1. Detect the largest MTU this link will actually carry
+# 1. Wait for the link to settle, then detect the largest MTU it carries
 echo "Testing Link Capability..."
-# Give the link a moment to settle after the manual MTU change
-sleep 2
+for _ in {1..10}; do
+  ping -c 1 -w 1 target &>/dev/null && break
+  sleep 1
+done
 
 if ping -c 1 -w 1 -M "do" -s 10194 target &>/dev/null; then
   NEW_MTU=10222
@@ -3047,7 +3054,7 @@ EOF
 ```
 
 #### **Step 4:** Reboot to Pick up MTU Changes
-Reboot the Target first, then the Host:
+Reboot **both** machines, the Target first, then the Host. Do not skip this: a Raspberry Pi 5 refuses to change the MTU while `end0` is up (`networkctl reload` logs `Device or resource busy`), so the new `MTUBytes` value only takes effect at the next boot:
 ```bash
 sudo sync && sudo reboot
 ```
@@ -3077,11 +3084,11 @@ sudo sync && sudo reboot
 >
 > **10222 is a hardware ceiling, not a round number.** The Raspberry Pi 5's `macb` driver has a 10240-byte receive buffer; subtract the 14-byte Ethernet header and the 4-byte FCS and 10222 is what remains. It is therefore the largest MTU a Pi 5 will accept at all, and so the highest value any pair containing one can agree on. A Pi 4 on a current kernel advertises a great deal more — 16347 — but this guide declines that headroom deliberately: it reaches into a band where oversized frames corrupt silently instead of being refused, and it buys no format this platform can play. 10222 is the ceiling this project supports until a kernel proves stable above it on **both** boards.
 >
-> The 10222 tier was measured on a Pi 5 Host and Pi 4 Target at both of the speeds these modes use. At 100 Mb/s: 12,000 single frames at 10194 bytes with none lost, sustained bursts at line rate in both directions, and no error counter moving at either end. At 10 Mb/s in Super Purist: a further 2,000, a thousand in each direction, with none lost — round-tripping in 16.607 ms one way and 16.617 ms the other, against the 16.39 ms that 10222 bytes of pure serialization predicts, with standard deviations of six and seven microseconds. Nothing was ever retried or requeued, and the two directions agree to within 10 µs. This matters even though Super Purist cannot use the bandwidth, because the MTU persists across a mode change: the link stays at 10222 while running at 10 Mb/s, so the tier has to be safe there regardless. It has not been soaked at 1 Gb/s, which is the Standard-mode speed on a system that has not applied [**Appendix 8**](#21-appendix-8-optional-purist-network-speeds).
+> The 10222 tier was measured on kernel `6.18.50-2`, with a Pi 5 Host and Pi 4 Target, at both of the speeds these modes use. At 100 Mb/s: 12,000 single frames at 10194 bytes with none lost, sustained bursts at line rate in both directions, and no error counter moving at either end. At 10 Mb/s in Super Purist: a further 2,000, a thousand in each direction, with none lost — round-tripping in 16.607 ms one way and 16.617 ms the other, against the 16.39 ms that 10222 bytes of pure serialization predicts, with standard deviations of six and seven microseconds. Nothing was ever retried or requeued, and the two directions agree to within 10 µs. This matters even though Super Purist cannot use the bandwidth, because the MTU persists across a mode change: the link stays at 10222 while running at 10 Mb/s, so the tier has to be safe there regardless. On that kernel it has not been soaked at 1 Gb/s, which is the Standard-mode speed on a system that has not applied [**Appendix 8**](#21-appendix-8-optional-purist-network-speeds).
 >
 > **Why 3824 and not 3840?** Both are the same driver buffer measured at two layers, and neither was ever a property of the silicon. On the kernels of the day the Raspberry Pi 4's `bcmgenet` driver set its RX ready threshold to `0xF0` in units of 16 bytes — a **3840-byte receive buffer**. Subtract the 2-byte alignment pad and the 14-byte Ethernet header and **3824** is the largest L3 MTU that fits; the 2032 tier is the same arithmetic on the stock 2048-byte buffer.
 >
-> These tiers exist because those were the largest MTUs the prevailing kernel would carry on a Pi 4 — not because the board could do no better. The AudioLinux LTS realtime kernel now carries a patch that takes the same hardware well past **9000**, with no bootloader or EEPROM change: the LTS these images ship (`6.18.50-2`) advertises 16347 on a Pi 4, of which this guide uses **10222**. So the ladder in Steps 2 and 3 finds 10222 on both boards where it once stopped at 3824, and these images already ship at that tier. Mind which kernel you install, though: the patch has landed unevenly. The newer `7.1.8-1` carries only the 2032 patch, so choosing *Audiolinux last RT LTO* in the kernel updater costs a Pi 4 three tiers and drops `CycleTime` from 1500 µs to 696 µs. A Pi 5 reaches 10222 on any of them, because its ceiling is a property of the board rather than of the patch. That is why the smaller tiers stay documented: a kernel patched partly, or not at all, still stops where it always did.
+> These tiers exist because those were the largest MTUs the prevailing kernel would carry on a Pi 4 — not because the board could do no better. The AudioLinux LTS realtime kernel now carries a patch that takes the same hardware well past **3824**, with no bootloader or EEPROM change, but how far depends on the kernel and on the link speed. `6.18.50-2` and `6.18.53-1` carried **10222** at 100 Mb/s. `6.18.67-1`, the LTS kernel in AudioLinux `550`, still accepts 10222 in Step 1 on both boards, but at 100 Mb/s the largest frames arrive corrupted and are dropped, so the ladder in Steps 2 and 3 settles on **9000**. Measured on a pair of Pi 5s with 25 pings at each size: at 100 Mb/s all 25 arrived at MTU 9058, 8 at 9088, and none at 9128 or above, while at 10 Mb/s and 1 Gb/s all 25 arrived even at 10222. Settling on 9000 costs only 32-bit 768 kHz, which goes back to two frames per cycle; `CycleTime` stays at 1500 µs, and everything through DSD512 and 2xDXD still fits in one. Mind which kernel you install, though: the patch has landed unevenly. The newer `7.1.8-1` carries only the 2032 patch, so choosing *Audiolinux last RT LTO* in the kernel updater costs a Pi 4 two tiers and drops `CycleTime` from 1500 µs to 696 µs. That is why all four tiers stay documented: Steps 2 and 3 test the live link and take the largest tier your kernel and hardware actually carry.
 >
 > Whichever tier you land on, never set an MTU by hand. The driver accepts values it cannot actually receive, then silently discards every full-size frame, leaving a link that looks up but carries no music. Step 1 confirms kernel support, which is necessary but not sufficient; only the ping ladder in Steps 2 and 3 finds the real ceiling. That gap is wider than it used to be: a Pi 4 kernel that advertises 16347 will accept any value up to it, including several thousand bytes the link cannot actually carry. (Upstream detail: [raspberrypi/linux#5561](https://github.com/raspberrypi/linux/issues/5561).)
 >
@@ -3170,7 +3177,7 @@ The system update process requires a strict sequence to ensure the custom kernel
 4. Select **SELECT/UPDATE kernel**. Choose the exact kernel version recommended previously in [**Step 4**](#44-run-system-and-menu-updates).
 5. Re-apply the `motd` fix from [**Section 5.1**](#51-pre-configure-the-diretta-host) on the **Host**.
 6. Re-apply the `sudoers` patch from [**Section 7.2**](#72-correct-sudoers-rule-precedence) on **both** the Target and the Host.
-7. Reboot the Target first, followed by the Host.
+7. Reboot the Target first, followed by the Host. If you completed [**Appendix 9**](#22-appendix-9-optional-jumbo-frames-optimization), re-run all of it now, before continuing: a new kernel can carry a smaller MTU than the one you have configured, and until you do, large transfers over the link may hang and music may not play.
 8. Once back online, re-run the "Configure Compatible Compiler Toolchain" script from [**Step 8**](#8-diretta-software-installation--configuration) on **both** the Target and the Host.
 9. On the **Target**, run the Diretta Install/Update step detailed in [**Section 8.1**](#81-on-the-diretta-target).
 10. On the **Host**, run the Diretta Install/Update step detailed in [**Section 8.2**](#82-on-the-diretta-host).
