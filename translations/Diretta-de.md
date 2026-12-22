@@ -2691,7 +2691,7 @@ Standardmäßig können USB-Interrupts selbst bei isolierten CPU-Kernen immer no
     sudo sync && sudo reboot
     ```
 
-**Was dies bewirkt:** Das Skript lokalisiert den aktiven DAC-Pfad (z. B. xhci-hcd:usb1 oder xhci-hcd:usb3). Anschließend fügt es die spezifische Kennung zu Ihrer AudioLinux-Isolierungsgruppe hinzu, um einen zu 100 % isolierten Datenpfad vom Netzwerkeingang bis zum USB-Ausgang zu erstellen. Auf einem Raspberry Pi 4 heftet es stattdessen den xHCI-IRQ-Thread (`irq/<n>-xhci_hcd`) an die Kerne 2 und 3 und aktiviert `usb-irq-thread-isolation.service`, um dies beim Start zu wiederholen.
+**Was dies bewirkt:** Das Skript lokalisiert den aktiven DAC-Pfad (z. B. xhci-hcd:usb1 oder xhci-hcd:usb3). Es pinnt diesen Pfad sofort und fügt anschließend beide USB-2.0-Anschlüsse zu Ihrer AudioLinux-Isolierungsgruppe hinzu, um einen zu 100 % isolierten Datenpfad vom Netzwerkeingang bis zum USB-Ausgang zu erstellen. Sie können den DAC später an den anderen USB-2.0-Anschluss anschließen, ohne das Skript erneut auszuführen. Auf einem Raspberry Pi 4 heftet es stattdessen den xHCI-IRQ-Thread (`irq/<n>-xhci_hcd`) an die Kerne 2 und 3 und aktiviert `usb-irq-thread-isolation.service`, um dies beim Start zu wiederholen.
 
 ---
 

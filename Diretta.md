@@ -2691,7 +2691,7 @@ By default, even when CPU cores are isolated, USB interrupts may still compete f
     sudo sync && sudo reboot
     ```
 
-**What this does:** The script locates the active DAC path (e.g., xhci-hcd:usb1 or xhci-hcd:usb3). It then adds the specific identifier to your AudioLinux isolation group to create a 100% isolated data path from network-in to USB-out. On a Raspberry Pi 4, it instead pins the xHCI IRQ thread (`irq/<n>-xhci_hcd`) to cores 2 and 3 and enables `usb-irq-thread-isolation.service` to repeat this at boot.
+**What this does:** The script locates the active DAC path (e.g., xhci-hcd:usb1 or xhci-hcd:usb3). It pins that path right away, then adds both USB 2.0 ports to your AudioLinux isolation group to create a 100% isolated data path from network-in to USB-out. You can move the DAC to the other USB 2.0 port later without running the script again. On a Raspberry Pi 4, it instead pins the xHCI IRQ thread (`irq/<n>-xhci_hcd`) to cores 2 and 3 and enables `usb-irq-thread-isolation.service` to repeat this at boot.
 
 ---
 

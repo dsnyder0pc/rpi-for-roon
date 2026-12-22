@@ -2691,7 +2691,7 @@ Por defecto, incluso cuando los núcleos de la CPU están aislados, las interrup
     sudo sync && sudo reboot
     ```
 
-**Qué hace esto:** El script localiza la ruta activa del DAC (por ejemplo, xhci-hcd:usb1 o xhci-hcd:usb3). Luego agrega el identificador específico a su grupo de aislamiento de AudioLinux para crear una ruta de datos 100% aislada desde la entrada de red hasta la salida USB. En una Raspberry Pi 4, en su lugar asocia el hilo de IRQ de xHCI (`irq/<n>-xhci_hcd`) a los núcleos 2 y 3 y habilita `usb-irq-thread-isolation.service` para repetirlo en el arranque.
+**Qué hace esto:** El script localiza la ruta activa del DAC (por ejemplo, xhci-hcd:usb1 o xhci-hcd:usb3). Asocia esa ruta de inmediato y luego agrega ambos puertos USB 2.0 a su grupo de aislamiento de AudioLinux para crear una ruta de datos 100% aislada desde la entrada de red hasta la salida USB. Más adelante puede cambiar el DAC al otro puerto USB 2.0 sin volver a ejecutar el script. En una Raspberry Pi 4, en su lugar asocia el hilo de IRQ de xHCI (`irq/<n>-xhci_hcd`) a los núcleos 2 y 3 y habilita `usb-irq-thread-isolation.service` para repetirlo en el arranque.
 
 ---
 

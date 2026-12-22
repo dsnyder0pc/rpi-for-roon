@@ -2691,7 +2691,7 @@ Par défaut, même lorsque des cœurs de processeur sont isolés, les interrupti
     sudo sync && sudo reboot
     ```
 
-**Ce que cela fait :** Le script localise le chemin actif du DAC (par ex., xhci-hcd:usb1 ou xhci-hcd:usb3). Il ajoute ensuite l'identifiant spécifique à votre groupe d'isolation AudioLinux pour créer un chemin de données isolé à 100 %, de l'entrée réseau à la sortie USB. Sur un Raspberry Pi 4, il attribue plutôt le thread d'IRQ xHCI (`irq/<n>-xhci_hcd`) aux cœurs 2 et 3 et active `usb-irq-thread-isolation.service` pour répéter l'opération au démarrage.
+**Ce que cela fait :** Le script localise le chemin actif du DAC (par ex., xhci-hcd:usb1 ou xhci-hcd:usb3). Il attribue aussitôt ce chemin aux cœurs isolés, puis ajoute les deux ports USB 2.0 à votre groupe d'isolation AudioLinux pour créer un chemin de données isolé à 100 %, de l'entrée réseau à la sortie USB. Vous pourrez plus tard brancher le DAC sur l'autre port USB 2.0 sans réexécuter le script. Sur un Raspberry Pi 4, il attribue plutôt le thread d'IRQ xHCI (`irq/<n>-xhci_hcd`) aux cœurs 2 et 3 et active `usb-irq-thread-isolation.service` pour répéter l'opération au démarrage.
 
 ---
 

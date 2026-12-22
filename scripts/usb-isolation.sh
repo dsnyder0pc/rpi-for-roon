@@ -91,8 +91,7 @@ if [[ "$MODEL" == *"Raspberry Pi 4"* ]]; then
         echo "$(cat /proc/$P/comm) (pid $P) -> cores $(taskset -pc $P | awk '{print $NF}')"
     done
 
-    # For a Raspberry Pi 5: name both USB 2.0 buses, since the DAC could be on
-    # either one there.
+    # For a Raspberry Pi 5 (see section 5)
     if [ -f "$ISO_CONFIG" ] && grep -q "ISOLATED1=\"$ISO_CORES\"" "$ISO_CONFIG"; then
         add_devices xhci-hcd:usb1 xhci-hcd:usb3
     fi
@@ -102,7 +101,6 @@ fi
 
 # 3. Dynamic IRQ Discovery (RPi5 Logic Only)
 TARGET_IRQS=""
-TARGET_DEVS=""
 
 if [[ "$MODEL" == *"Raspberry Pi 5"* ]]; then
     for BUS in usb1 usb3; do
@@ -112,9 +110,7 @@ if [[ "$MODEL" == *"Raspberry Pi 5"* ]]; then
             HITS=$(echo "$MATCH" | awk '{sum=0; for(i=2;i<=5;i++) sum+=$i; print sum}')
             if [ "$HITS" -gt 100 ]; then
                 IRQ=$(echo "$MATCH" | awk -F: '{print $1}' | tr -d ' ')
-                DEV=$(echo "$MATCH" | awk '{print $NF}')
                 TARGET_IRQS="$TARGET_IRQS $IRQ"
-                TARGET_DEVS="$TARGET_DEVS $DEV"
                 echo "Detected Active DAC path on $BUS (IRQ $IRQ)"
             fi
         fi
@@ -123,7 +119,6 @@ fi
 
 # 4. Final Validation & Runtime Application
 TARGET_IRQS=$(echo "$TARGET_IRQS" | xargs -n1 | sort -u | xargs)
-TARGET_DEVS=$(echo "$TARGET_DEVS" | xargs -n1 | sort -u | xargs)
 
 if [ -z "$TARGET_IRQS" ]; then
     echo "Error: No active USB audio stream detected. Play music and try again."
@@ -148,7 +143,9 @@ if [ -f "$ISO_CONFIG" ] && grep -q "ISOLATED1=\"$ISO_CORES\"" "$ISO_CONFIG"; the
         fi
     done
 
-    add_devices $TARGET_DEVS
+    # Both USB 2.0 buses, not only the active one, so the DAC can move to the
+    # other port later. Boot-time isolation follows these names, not IRQ1.
+    add_devices xhci-hcd:usb1 xhci-hcd:usb3
 
     sudo sed -i 's/  */ /g' "$ISO_CONFIG"
     sudo sed -i 's/="/="/g' "$ISO_CONFIG"

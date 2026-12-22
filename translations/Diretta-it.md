@@ -2691,7 +2691,7 @@ Per impostazione predefinita, anche quando i core della CPU sono isolati, gli in
     sudo sync && sudo reboot
     ```
 
-**Cosa fa lo script:** Rileva il percorso del DAC attivo (ad es. xhci-hcd:usb1 o xhci-hcd:usb3). Quindi aggiunge l'identificatore specifico al vostro gruppo di isolamento AudioLinux per creare un percorso dati isolato al 100% dall'ingresso di rete all'uscita USB. Su un Raspberry Pi 4, assegna invece il thread IRQ xHCI (`irq/<n>-xhci_hcd`) ai core 2 e 3 e abilita `usb-irq-thread-isolation.service` per ripetere l'operazione all'avvio.
+**Cosa fa lo script:** Rileva il percorso del DAC attivo (ad es. xhci-hcd:usb1 o xhci-hcd:usb3). Assegna subito quel percorso ai core isolati, quindi aggiunge entrambe le porte USB 2.0 al vostro gruppo di isolamento AudioLinux per creare un percorso dati isolato al 100% dall'ingresso di rete all'uscita USB. In seguito potete spostare il DAC sull'altra porta USB 2.0 senza eseguire di nuovo lo script. Su un Raspberry Pi 4, assegna invece il thread IRQ xHCI (`irq/<n>-xhci_hcd`) ai core 2 e 3 e abilita `usb-irq-thread-isolation.service` per ripetere l'operazione all'avvio.
 
 ---
 

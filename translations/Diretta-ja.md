@@ -2691,7 +2691,7 @@ sudo sync && sudo reboot
     sudo sync && sudo reboot
     ```
 
-**動作内容：** スクリプトはアクティブなDACのパス（例：`xhci-hcd:usb1`または`xhci-hcd:usb3`）を検出します。次に、その特定識別子をAudioLinuxの隔離グループに追加し、ネットワーク入力からUSB出力までの完全に隔離されたデータパスを作成します。Raspberry Pi 4では、代わりにxHCIのIRQスレッド（`irq/<n>-xhci_hcd`）をコア2および3に固定し、起動時にこれを繰り返すために`usb-irq-thread-isolation.service`を有効にします。
+**動作内容：** スクリプトはアクティブなDACのパス（例：`xhci-hcd:usb1`または`xhci-hcd:usb3`）を検出します。そのパスをただちに固定したうえで、両方のUSB 2.0ポートをAudioLinuxの隔離グループに追加し、ネットワーク入力からUSB出力までの完全に隔離されたデータパスを作成します。後からDACをもう一方のUSB 2.0ポートに差し替えても、スクリプトを再実行する必要はありません。Raspberry Pi 4では、代わりにxHCIのIRQスレッド（`irq/<n>-xhci_hcd`）をコア2および3に固定し、起動時にこれを繰り返すために`usb-irq-thread-isolation.service`を有効にします。
 
 ---
 

@@ -2691,7 +2691,7 @@ Por padrão, mesmo quando os núcleos da CPU estão isolados, as interrupções 
     sudo sync && sudo reboot
     ```
 
-**O que isso faz:** O script localiza o caminho ativo do DAC (por exemplo, `xhci-hcd:usb1` ou `xhci-hcd:usb3`). Em seguida, adiciona o identificador específico ao seu grupo de isolamento do AudioLinux para criar um caminho de dados 100% isolado, desde a entrada de rede até a saída USB. Em um Raspberry Pi 4, em vez disso, fixa a thread de IRQ do xHCI (`irq/<n>-xhci_hcd`) nos núcleos 2 e 3 e habilita `usb-irq-thread-isolation.service` para repetir isso na inicialização.
+**O que isso faz:** O script localiza o caminho ativo do DAC (por exemplo, `xhci-hcd:usb1` ou `xhci-hcd:usb3`). Ele fixa esse caminho imediatamente e, em seguida, adiciona as duas portas USB 2.0 ao seu grupo de isolamento do AudioLinux para criar um caminho de dados 100% isolado, desde a entrada de rede até a saída USB. Mais tarde, você pode mudar o DAC para a outra porta USB 2.0 sem executar o script novamente. Em um Raspberry Pi 4, em vez disso, fixa a thread de IRQ do xHCI (`irq/<n>-xhci_hcd`) nos núcleos 2 e 3 e habilita `usb-irq-thread-isolation.service` para repetir isso na inicialização.
 
 ---
 
