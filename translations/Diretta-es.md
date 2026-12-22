@@ -902,7 +902,7 @@ sudo sync && sudo reboot
         Por favor, escriba el número de tarjeta (0,1,2...) que desea utilizar:
         ?0
         ```
-    * Elija **4) Edit configuration**. Cambie `AlsaLatency=10` a `AlsaLatency=40` en cualquiera de las dos placas. El valor de fábrica es demasiado bajo; 40 da al DAC cuatro periodos de 10 ms, que son un número entero de muestras con todas las frecuencias PCM estándar.
+    * Elija **4) Edit configuration**. Cambie `AlsaLatency=10` a `AlsaLatency=40` en cualquiera de las dos placas. El valor de fábrica es demasiado bajo; 40 da al DAC cuatro periodos de 10 ms, que son un número entero de muestras con todas las frecuencias PCM estándar. Establezca también `VolumeCtl=enable`. Si su DAC tiene control de volumen por hardware, como muchos DAC basados en ESS, esto permite que su reproductor lo use, siempre que el reproductor lo admita; en otros DAC no hace nada.
     * Elija **6) License**. El sistema reproducirá audio de alta resolución (superior a PCM de 48 kHz) durante 6 minutos en modo de prueba. Siga el enlace y las instrucciones en pantalla para comprar y aplicar su licencia completa para soporte de alta resolución. Esto requiere el acceso a Internet que configuramos en el paso 5.
     El siguiente ejemplo procede de un Target sin licencia. Una vez aplicada la licencia, aparece la palabra `valid` en lugar del enlace.
         ```text

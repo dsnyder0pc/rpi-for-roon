@@ -902,7 +902,7 @@ sudo sync && sudo reboot
         Please type the card number (0,1,2...) you want to use:
         ?0
         ```
-    * Wählen Sie **4) Edit configuration**. Ändern Sie `AlsaLatency=10` auf beiden Boards in `AlsaLatency=40`. Der Standardwert ist zu niedrig; 40 gibt dem DAC vier Perioden zu je 10 ms, was bei jeder gängigen PCM-Rate eine ganze Zahl von Samples ergibt.
+    * Wählen Sie **4) Edit configuration**. Ändern Sie `AlsaLatency=10` auf beiden Boards in `AlsaLatency=40`. Der Standardwert ist zu niedrig; 40 gibt dem DAC vier Perioden zu je 10 ms, was bei jeder gängigen PCM-Rate eine ganze Zahl von Samples ergibt. Setzen Sie außerdem `VolumeCtl=enable`. Wenn Ihr DAC eine Hardware-Lautstärkeregelung hat, wie viele DACs mit ESS-Chip, kann Ihr Mediaplayer sie damit nutzen, sofern er das unterstützt; bei anderen DACs bewirkt die Einstellung nichts.
     * Wählen Sie **6) License**. Das System spielt hochauflösendes Audio (mehr als 48 kHz PCM) 6 Minuten lang im Testmodus ab. Folgen Sie dem Link auf dem Bildschirm und den Anweisungen, um Ihre vollständige Lizenz für Hi-Res-Unterstützung zu erwerben und anzuwenden. Dies erfordert den in Schritt 5 konfigurierten Internetzugang.
     Das folgende Beispiel stammt von einem nicht lizenzierten Target. Sobald die Lizenz angewendet ist, erscheint anstelle des Links das Wort `valid`.
         ```text

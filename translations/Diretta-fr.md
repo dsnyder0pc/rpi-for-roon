@@ -902,7 +902,7 @@ sudo sync && sudo reboot
         Please type the card number (0,1,2...) you want to use:
         ?0
         ```
-    * Choisissez **4) Edit configuration**. Remplacez `AlsaLatency=10` par `AlsaLatency=40` sur l'une ou l'autre carte. La valeur d'origine est trop basse ; 40 donne au DAC quatre périodes de 10 ms, soit un nombre entier d'échantillons à toutes les fréquences PCM standard.
+    * Choisissez **4) Edit configuration**. Remplacez `AlsaLatency=10` par `AlsaLatency=40` sur l'une ou l'autre carte. La valeur d'origine est trop basse ; 40 donne au DAC quatre périodes de 10 ms, soit un nombre entier d'échantillons à toutes les fréquences PCM standard. Réglez aussi `VolumeCtl=enable`. Si votre DAC dispose d'un contrôle de volume matériel, comme beaucoup de DAC à puce ESS, cela permet à votre lecteur multimédia de l'utiliser, à condition qu'il le prenne en charge ; sur les autres DAC, ce réglage ne fait rien.
     * Choisissez **6) License**. Le système lira de l'audio haute résolution (supérieur à 48 kHz PCM) pendant 6 minutes en mode d'évaluation. Suivez le lien et les instructions à l'écran pour acheter et appliquer votre licence complète pour la prise en charge de la haute résolution. Cela nécessite l'accès Internet que nous avons configuré à l'étape 5.
     L'exemple ci-dessous provient d'un Target sans licence. Une fois la licence appliquée, le mot `valid` apparaît à la place du lien.
         ```text
