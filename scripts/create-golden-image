@@ -352,8 +352,11 @@ fi
 # 5. Execute the dd command
 echo
 echo "🚀 Starting image creation with dd... (This may take a few minutes)"
-sudo dd if="${DEVICE}" of="${FILENAME}" bs="${BLOCK_SIZE_DD}" count="${COUNT}" status=progress conv=fsync
-sudo chown "${LOGNAME}:${LOGNAME}" "${FILENAME}"
+# One sudo for both steps. The copy outlasts sudo's cached password, so a second
+# sudo here would prompt an empty room, time out and end the script.
+# shellcheck disable=SC2016
+sudo sh -c 'dd if="$1" of="$2" bs="$3" count="$4" status=progress conv=fsync && chown "$5" "$2"' \
+  sh "${DEVICE}" "${FILENAME}" "${BLOCK_SIZE_DD}" "${COUNT}" "$(id -u):$(id -g)"
 
 echo
 echo "✅ Success! Image created: ${FILENAME}"
