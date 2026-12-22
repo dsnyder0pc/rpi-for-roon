@@ -209,6 +209,10 @@ EOT
 
 # --- PHASE 3: Shrink the fully prepared and unmounted image ---
 echo "--- Shrinking image ---"
-sudo pishrink.sh "${WORK_FILE}"
+# -s: leave first-boot expansion to the service installed above. PiShrink's own
+# expander, a systemd unit since v26.12.18, always fills the card. Run ahead of
+# ours it would defeat a size limit, and ours would then cut the partition back
+# to that limit underneath a filesystem already grown past it.
+sudo pishrink.sh -s "${WORK_FILE}"
 
 echo "Image is now prepared and ready to be compressed."
