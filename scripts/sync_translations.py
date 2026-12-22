@@ -28,6 +28,11 @@ language. Repetition is the safe failure here: --apply never writes an
 untranslated entry over an existing translation, so the cost is a reminder that
 outstays its welcome rather than a regression that goes unnoticed.
 
+Links between sections are checked too, in English and in every translation.
+A translated heading has a translated anchor, so --apply points links at it, and
+--verify fails on any link that reaches no heading or a different section from
+the English one. After renaming headings, --fix-links repairs what it can.
+
 --verify also reports terminology drift on lines that changed against --ref: a
 term the rest of that translation borrows verbatim from the English, which the
 changed line renders some other way instead. That is advisory and never changes
@@ -45,6 +50,8 @@ import sys
 import json
 import argparse
 import subprocess
+import unicodedata
+from urllib.parse import unquote
 
 # Resolve repository root so the script can be run from any directory
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -418,6 +425,137 @@ def verify_translation(src_lines, dst_lines, quiet=False):
             
     return errors == 0
 
+# --- Internal links ----------------------------------------------------------
+#
+# GitHub builds a heading's anchor from its text, so translating a heading
+# changes the anchor and every link still using the English one goes nowhere.
+# Nothing shows it: the text around the link reads fine. Line alignment settles
+# it without guesswork, because a link must land on the same line number the
+# English link does. That also catches a link to a heading which exists but is
+# the wrong one.
+#
+# A guide may also link to itself by full URL. Those are held to the same rule,
+# and must name the file they are in.
+BLOB_URL = "https://github.com/dsnyder0pc/rpi-for-roon/blob/main/"
+LINK_RE = re.compile(
+    r"\]\((" + re.escape(BLOB_URL) + r"(?:translations/)?Diretta(?:-\w+)?\.md)?#([^)\s]+)\)")
+QUOTE_RE = re.compile(r"^(?:\s{0,3}>\s?)+")
+
+
+def outside_fences(lines):
+    """Yield (0-based line, text) outside code blocks, with quote markers removed."""
+    fenced = False
+    for index, line in enumerate(lines):
+        text = QUOTE_RE.sub("", line)
+        if text.lstrip().startswith("```"):
+            fenced = not fenced
+        elif not fenced:
+            yield index, text
+
+
+def slugify(heading):
+    """The anchor GitHub gives a heading."""
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", heading.strip())
+    text = re.sub(r"[`*]", "", text).lower()
+    # Combining marks are kept, which \w alone would drop: the one inside a
+    # warning-sign emoji ends up in GitHub's anchor though the sign does not.
+    kept = (c for c in text if re.match(r"[\w\- ]", c) or unicodedata.category(c)[0] == "M")
+    return "".join(kept).replace(" ", "-")
+
+
+def heading_anchors(lines):
+    """Map each heading's anchor to its 0-based line, numbering repeats as GitHub does."""
+    anchors, seen = {}, {}
+    for index, line in outside_fences(lines):
+        match = re.match(r" {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$", line)
+        if match:
+            slug = slugify(match.group(1))
+            count = seen.get(slug, 0)
+            seen[slug] = count + 1
+            anchors[f"{slug}-{count}" if count else slug] = index
+    return anchors
+
+
+def internal_links(lines, path):
+    """Map 0-based line numbers to the anchors linked from that line.
+
+    A full URL naming a different file than `path` is returned whole, so that it
+    matches no heading and is reported.
+    """
+    links = {}
+    for index, line in outside_fences(lines):
+        found = [unquote(m.group(2)) if m.group(1) in (None, BLOB_URL + path)
+                 else f"{m.group(1)}#{m.group(2)}" for m in LINK_RE.finditer(line)]
+        if found:
+            links[index] = found
+    return links
+
+
+def localize_links(src_lines, target_lines, target_path):
+    """Point links that still use an English anchor at the translated heading.
+
+    Edits target_lines in place and returns how many links changed. A line with
+    one link takes its section from the English line. With several the order may
+    differ, so there only a dead anchor known in English is rewritten, and
+    --verify reports whatever is left.
+    """
+    src_links = internal_links(src_lines, SRC_PATH)
+    src_anchors, own = heading_anchors(src_lines), heading_anchors(target_lines)
+    by_line = {index: slug for slug, index in own.items()}
+    changed = 0
+
+    def fix(match):
+        nonlocal changed
+        url, anchor = match.group(1), unquote(match.group(2))
+        source = src_links.get(index, [])
+        if len(source) == 1 and len(found) == 1:
+            slug = by_line.get(src_anchors.get(source[0]))
+        else:
+            slug = anchor if anchor in own else by_line.get(src_anchors.get(anchor))
+        here = url and BLOB_URL + target_path
+        if slug is None or (slug, here) == (anchor, url):
+            return match.group(0)
+        changed += 1
+        return f"]({here or ''}#{slug})"
+
+    for index, found in internal_links(target_lines, target_path).items():
+        target_lines[index] = LINK_RE.sub(fix, target_lines[index])
+    return changed
+
+
+def check_links(src_lines, target_lines=None, target_path=SRC_PATH):
+    """Return (0-based line, message) for each bad internal link.
+
+    With no target_lines, checks the English file against its own headings.
+    """
+    lines = src_lines if target_lines is None else target_lines
+    own, problems = heading_anchors(lines), []
+    links = internal_links(lines, target_path)
+    for index, found in links.items():
+        problems += [(index, f"link to '{a}' matches no heading in this file") for a in found if a not in own]
+    if target_lines is None:
+        return problems
+
+    src_anchors, src_links = heading_anchors(src_lines), internal_links(src_lines, SRC_PATH)
+    for index in sorted(set(links) | set(src_links)):
+        found = links.get(index, [])
+        if any(a not in own for a in found):
+            continue  # already reported
+        # Sorted, because a translation may name two sections in another order.
+        want = sorted(src_anchors.get(a, -1) for a in src_links.get(index, []))
+        if sorted(own[a] for a in found) != want:
+            problems.append((index, "links do not go to the same sections as the English line"))
+    return problems
+
+
+def report_links(src_lines, target_lines=None, target_path=SRC_PATH):
+    """Print bad internal links and return how many there are."""
+    problems = check_links(src_lines, target_lines, target_path)
+    for index, message in problems:
+        print(f"  [Error] Line {index + 1}: {message}.")
+    return len(problems)
+
+
 def cmd_sync(ref, dry_run=False):
     """Extract changes in Diretta.md and structurally sync translation files.
 
@@ -544,8 +682,12 @@ def cmd_apply():
         # Apply translations and enforce indentation
         skipped = apply_todo_to_lines(todo, src_lines, target_lines)
 
+        fixed = localize_links(src_lines, target_lines, target_path)
+        if fixed:
+            print(f"  Pointed {fixed} link(s) at this translation's own headings.")
+
         # Verify correctness
-        if verify_translation(src_lines, target_lines):
+        if verify_translation(src_lines, target_lines) and not report_links(src_lines, target_lines, target_path):
             # Save the file
             with open(target_path, 'w', encoding='utf-8') as f:
                 f.write("\n".join(target_lines) + "\n")
@@ -609,6 +751,7 @@ def prose_only(lines):
             out.append("")
             continue
         line = re.sub(r"`[^`]*`", " ", line)
+        line = re.sub(r"\]\([^)]*\)", "] ", line)
         line = re.sub(r"https?://\S+", " ", line)
         out.append(re.sub(r"[*_]+", " ", line))
     return out
@@ -675,20 +818,52 @@ def cmd_verify(ref="HEAD"):
         
     languages = get_languages()
     failures = 0
+    print(f"Verifying links in {SRC_PATH}...")
+    if report_links(src_lines):
+        print(f"  [FAIL] {SRC_PATH} has broken internal links.")
+        failures += 1
+    else:
+        print(f"  [OK] Every internal link in {SRC_PATH} has a heading.")
+
     for lang in languages:
         target_path = os.path.join(TRANSLATIONS_DIR, f"Diretta-{lang}.md")
         with open(target_path, 'r', encoding='utf-8') as f:
             target_lines = f.read().splitlines()
 
         print(f"Verifying {target_path}...")
-        if verify_translation(src_lines, target_lines):
+        aligned = verify_translation(src_lines, target_lines)
+        bad_links = report_links(src_lines, target_lines, target_path) if aligned else 0
+        if aligned and not bad_links:
             print(f"  [OK] {target_path} is fully aligned and verified.")
+        elif bad_links:
+            print(f"  [FAIL] {target_path} has {bad_links} bad internal link(s). Run --fix-links, "
+                  f"then correct by hand anything it leaves.")
+            failures += 1
         else:
             print(f"  [FAIL] {target_path} contains alignment or format mismatches.")
             failures += 1
         report_term_drift(src_lines, target_lines, target_path, ref)
 
     return 1 if failures else 0
+
+def cmd_fix_links():
+    """Repair internal links in every translation, then verify."""
+    with open(SRC_PATH, 'r', encoding='utf-8') as f:
+        src_lines = f.read().splitlines()
+    for lang in get_languages():
+        target_path = os.path.join(TRANSLATIONS_DIR, f"Diretta-{lang}.md")
+        with open(target_path, 'r', encoding='utf-8') as f:
+            target_lines = f.read().splitlines()
+        if len(target_lines) != len(src_lines):
+            print(f"  [Error] {target_path} is not line-aligned; run --sync first. Left unchanged.")
+            continue
+        fixed = localize_links(src_lines, target_lines, target_path)
+        if fixed:
+            with open(target_path, 'w', encoding='utf-8') as f:
+                f.write("\n".join(target_lines) + "\n")
+        print(f"{target_path}: {fixed} link(s) fixed.")
+    return cmd_verify()
+
 
 def main():
     parser = argparse.ArgumentParser(description="Synchronize and manage translation files.")
@@ -697,6 +872,8 @@ def main():
     group.add_argument("--apply", action="store_true", help="Apply translations from todo_*.json files")
     group.add_argument("--verify", action="store_true", help="Verify all translation files against master")
     
+    group.add_argument("--fix-links", action="store_true", help="Point translated links at their own headings, then verify")
+
     parser.add_argument("--ref", default="HEAD", help="Git revision to diff against when syncing, or to scope --verify's terminology check to (default: HEAD)")
     parser.add_argument("--dry-run", action="store_true", help="Report what --sync would do without modifying any files")
 
@@ -704,6 +881,8 @@ def main():
 
     if args.apply:
         rc = cmd_apply()
+    elif args.fix_links:
+        rc = cmd_fix_links()
     elif args.verify:
         rc = cmd_verify(args.ref)
     else:

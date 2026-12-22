@@ -187,13 +187,13 @@ A continuación se proporciona una lista completa de materiales. Aunque se puede
 
 Después de grabar la imagen, debe configurar cada Raspberry Pi individualmente para evitar conflictos de red.
 
-La lista de materiales de esta guía usa una Raspberry Pi 5 tanto para el Diretta Target (el dispositivo conectado a su DAC) como para el Diretta Host, pero ambos papeles son independientes del hardware: Pi 4 a Pi 4, Pi 4 a Pi 5, Pi 5 a Pi 4 y Pi 5 a Pi 5 están todos igualmente soportados, y cada combinación alcanza el mismo enlace con MTU 9000 en el kernel LTS actual. La única diferencia está en el [**Apéndice 7**](#20-appendix-7-optional-irq-and-thread-optimizations): en una Pi 4 como Target traslada el procesamiento USB a los núcleos de audio, pero la interrupción USB en sí permanece en el núcleo 0, porque el hardware de esa placa no permite moverla. Los Compute Module no están probados. Configurará el Host primero.
+La lista de materiales de esta guía usa una Raspberry Pi 5 tanto para el Diretta Target (el dispositivo conectado a su DAC) como para el Diretta Host, pero ambos papeles son independientes del hardware: Pi 4 a Pi 4, Pi 4 a Pi 5, Pi 5 a Pi 4 y Pi 5 a Pi 5 están todos igualmente soportados, y cada combinación alcanza el mismo enlace con MTU 9000 en el kernel LTS actual. La única diferencia está en el [**Apéndice 7**](#20-apéndice-7-optimizaciones-de-irq-e-hilos-opcionales): en una Pi 4 como Target traslada el procesamiento USB a los núcleos de audio, pero la interrupción USB en sí permanece en el núcleo 0, porque el hardware de esa placa no permite moverla. Los Compute Module no están probados. Configurará el Host primero.
 
 > **ADVERTENCIA CRÍTICA:** Debido a que ambos dispositivos se graban a partir de la misma imagen exacta, tendrán valores de `machine-id` idénticos. Si enciende ambos dispositivos al mismo tiempo mientras están conectados a la misma red local (LAN), es probable que su servidor DHCP les asigne la misma dirección IP, lo que provocará un conflicto de red.
 >
 > **Debe realizar el arranque inicial y la configuración de cada dispositivo uno a la vez.**
 
-1.  Inserte la tarjeta microSD en la **primera** Raspberry Pi, conéctela a su red y enciéndala. **Nota:** Si está utilizando la carcasa Argon ONE, es posible que escuche ruido del ventilador. No se preocupe. Una vez que haya terminado con la configuración de Diretta, hay instrucciones en el [Apéndice 1](#14-appendix-1-optional-argon-one-fan-control) para solucionar el ruido del ventilador.
+1.  Inserte la tarjeta microSD en la **primera** Raspberry Pi, conéctela a su red y enciéndala. **Nota:** Si está utilizando la carcasa Argon ONE, es posible que escuche ruido del ventilador. No se preocupe. Una vez que haya terminado con la configuración de Diretta, hay instrucciones en el [Apéndice 1](#14-apéndice-1-control-de-ventilador-argon-one-opcional) para solucionar el ruido del ventilador.
 2.  Complete **toda la Sección 3** para este primer dispositivo.
 3.  Una vez el primer dispositivo se haya reiniciado con su nueva configuración única, apáguelo.
 4.  Ahora, encienda la **segunda** Raspberry Pi y repita **toda la Sección 3** para ella.
@@ -1016,7 +1016,7 @@ sudo sync && sudo reboot
 > ---
 > ### ✅ Punto de control: Verificar su sistema base
 >
-> Su sistema base Diretta y Roon ahora debería ser completamente funcional. Para verificar todos los servicios y conexiones, proceda al [**Apéndice 5**](#18-appendix-5-system-health-checks) y ejecute el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target.
+> Su sistema base Diretta y Roon ahora debería ser completamente funcional. Para verificar todos los servicios y conexiones, proceda al [**Apéndice 5**](#18-apéndice-5-comprobaciones-de-estado-del-sistema) y ejecute el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target.
 >
 > ---
 
@@ -1062,7 +1062,7 @@ Su enlace Diretta dedicado ahora está completamente configurado para una reprod
 >
 > Seleccione su nueva zona Diretta en la aplicación de control de Roon y reproduzca algo de música.
 >
-> Ahora es un buen momento para regresar al [**Apéndice 5**](#18-appendix-5-system-health-checks) y ejecutar el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target para verificar la configuración.
+> Ahora es un buen momento para regresar al [**Apéndice 5**](#18-apéndice-5-comprobaciones-de-estado-del-sistema) y ejecutar el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target para verificar la configuración.
 >
 > ---
 
@@ -1170,7 +1170,7 @@ sudo systemctl restart upmpdcli
 >
 > Abra su plataforma de control UPnP/DLNA elegida en un dispositivo remoto conectado a la red. Su sistema debería descubrir el extremo, mostrando **DIRETTA** como una zona de reproducción activa y seleccionable.
 >
-> Si tiene UPnP instalado y habilitado, ahora es un buen momento para regresar al [**Apéndice 5**](#18-appendix-5-system-health-checks) y ejecutar el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target.
+> Si tiene UPnP instalado y habilitado, ahora es un buen momento para regresar al [**Apéndice 5**](#18-apéndice-5-comprobaciones-de-estado-del-sistema) y ejecutar el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target.
 >
 > ---
 
@@ -1728,14 +1728,14 @@ set-roon-zone
 Siga las instrucciones para ingresar el nuevo nombre de su Zona de Roon. Es posible que deba ingresar la contraseña de root para que los cambios surtan efecto.
 
 **Nota: Una mejor manera de configurar la zona**
-Aunque este script funciona perfectamente, el método recomendado para cambiar la Zona de Roon es utilizar la aplicación web AnCaolas Link System Control, que se detalla en el [Apéndice 4](#17-appendix-4-optional-system-control-web-ui). La interfaz web proporciona una página dedicada para ver y editar el nombre de la zona desde su teléfono o navegador.
+Aunque este script funciona perfectamente, el método recomendado para cambiar la Zona de Roon es utilizar la aplicación web AnCaolas Link System Control, que se detalla en el [Apéndice 4](#17-apéndice-4-interfaz-web-de-control-del-sistema-opcional). La interfaz web proporciona una página dedicada para ver y editar el nombre de la zona desde su teléfono o navegador.
 
 ### **Paso 9: ¡Disfrutar! 📈**
 
 > ---
 > ### ✅ Punto de control: Verificar su configuración del control remoto IR
 >
-> El hardware y el software de su control remoto IR ahora deberían estar configurados. Para verificar la configuración, proceda al [**Apéndice 5**](#18-appendix-5-system-health-checks) y ejecute el comando universal **System Health Check** (Comprobación de estado del sistema) en el Diretta Host.
+> El hardware y el software de su control remoto IR ahora deberían estar configurados. Para verificar la configuración, proceda al [**Apéndice 5**](#18-apéndice-5-comprobaciones-de-estado-del-sistema) y ejecute el comando universal **System Health Check** (Comprobación de estado del sistema) en el Diretta Host.
 >
 > ---
 
@@ -2493,12 +2493,12 @@ Desde la página de inicio, una barra de navegación en la parte superior le gui
 
 ### 🔗 Nota sobre la funcionalidad completa de la interfaz web (Web UI)
 
-El nivel **Super Purist** no aparece en la interfaz web hasta que complete las configuraciones de hardware y servicios de [**Apéndice 8: Velocidades de Red Purist Opcionales**](#21-appendix-8-optional-purist-network-speeds). La interfaz depende de los scripts, indicadores y `limit-speed-100m.service` establecidos allí para mover y mantener la velocidad física del enlace, así que hasta entonces la página de Purist Mode solo ofrece Standard y Purist.
+El nivel **Super Purist** no aparece en la interfaz web hasta que complete las configuraciones de hardware y servicios de [**Apéndice 8: Velocidades de Red Purist Opcionales**](#21-apéndice-8-velocidades-de-red-puristas-opcionales). La interfaz depende de los scripts, indicadores y `limit-speed-100m.service` establecidos allí para mover y mantener la velocidad física del enlace, así que hasta entonces la página de Purist Mode solo ofrece Standard y Purist.
 
 > ---
 > ### ✅ Punto de control: Verificar la configuración de la interfaz web (Web UI)
 >
-> La interfaz web del Modo Purista ahora debería estar operativa. Para verificar todos los componentes de esta función compleja, proceda al [**Apéndice 5**](#18-appendix-5-system-health-checks) y ejecute el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target.
+> La interfaz web del Modo Purista ahora debería estar operativa. Para verificar todos los componentes de esta función compleja, proceda al [**Apéndice 5**](#18-apéndice-5-comprobaciones-de-estado-del-sistema) y ejecute el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target.
 >
 > ---
 
@@ -2748,7 +2748,7 @@ Con las optimizaciones del kernel en tiempo real aplicadas, el Diretta Host ahor
 > ---
 > ### ✅ Punto de control: Verificar su ajuste en tiempo real
 >
-> Su ajuste avanzado en tiempo real ahora debería estar completo. Para verificar todos los componentes de esta nueva configuración, regrese al [**Apéndice 5**](#18-appendix-5-system-health-checks) y ejecute el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target.
+> Su ajuste avanzado en tiempo real ahora debería estar completo. Para verificar todos los componentes de esta nueva configuración, regrese al [**Apéndice 5**](#18-apéndice-5-comprobaciones-de-estado-del-sistema) y ejecute el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target.
 >
 > ---
 
@@ -2887,7 +2887,7 @@ sudo systemctl enable --now limit-speed-100m.service
 >
 > ### ✅ Punto de control: Verificar la configuración de red
 >
-> Su enlace de red dedicado ahora está configurado para la operación "Purista" de 100 Mbps. Para verificar que el servicio del Host esté activo y que el Target haya negociado correctamente la velocidad (detectada a través del archivo marcador), regrese al [**Apéndice 5**](#18-appendix-5-system-health-checks) y ejecute el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target.
+> Su enlace de red dedicado ahora está configurado para la operación "Purista" de 100 Mbps. Para verificar que el servicio del Host esté activo y que el Target haya negociado correctamente la velocidad (detectada a través del archivo marcador), regrese al [**Apéndice 5**](#18-apéndice-5-comprobaciones-de-estado-del-sistema) y ejecute el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target.
 >
 > ---
 
@@ -2912,7 +2912,7 @@ esac
 
 *Si ve "ALTO" en **cualquiera** de los dos (Host o Target), no proceda. Su kernel no tiene el parche requerido.*
 
-*Las dos máquinas no tienen por qué coincidir aquí. Este paso informa de lo que aceptará cada **kernel**: ambas placas aceptan 10222 con el kernel LTS actual, mientras que una Pi 4 con un kernel más antiguo se detiene en 9000 o menos. Que se acepte una MTU no significa que el enlace la transporte, así que los pasos 2 y 3 fijan la pareja en el mayor nivel que supera una prueba del enlace en sí. Ese resultado depende de la velocidad del enlace: ejecute estos pasos con el enlace a la velocidad con la que escucha, que es de 100 Mbps si completó el [**Apéndice 8**](#21-appendix-8-optional-purist-network-speeds), y con Super Purist desactivado. Si cambia esa velocidad más adelante, vuelva a ejecutar este apéndice.*
+*Las dos máquinas no tienen por qué coincidir aquí. Este paso informa de lo que aceptará cada **kernel**: ambas placas aceptan 10222 con el kernel LTS actual, mientras que una Pi 4 con un kernel más antiguo se detiene en 9000 o menos. Que se acepte una MTU no significa que el enlace la transporte, así que los pasos 2 y 3 fijan la pareja en el mayor nivel que supera una prueba del enlace en sí. Ese resultado depende de la velocidad del enlace: ejecute estos pasos con el enlace a la velocidad con la que escucha, que es de 100 Mbps si completó el [**Apéndice 8**](#21-apéndice-8-velocidades-de-red-puristas-opcionales), y con Super Purist desactivado. Si cambia esa velocidad más adelante, vuelva a ejecutar este apéndice.*
 
 ---
 
@@ -3088,7 +3088,7 @@ sudo sync && sudo reboot
 >
 > **10222 es un techo de hardware, no una cifra redonda.** El controlador `macb` de la Raspberry Pi 5 tiene un búfer de recepción de 10240 bytes; reste los 14 bytes de cabecera Ethernet y los 4 bytes de FCS y quedan 10222. Es por tanto la mayor MTU que una Pi 5 aceptará siquiera, y así el valor más alto en el que puede convenir cualquier pareja que incluya una. Una Pi 4 con un kernel actual anuncia bastante más — 16347 — pero esta guía declina ese margen deliberadamente: alcanza una banda en la que las tramas sobredimensionadas se corrompen en silencio en lugar de ser rechazadas, y no compra ningún formato que esta plataforma pueda reproducir. 10222 es el techo que este proyecto admite hasta que un kernel demuestre ser estable por encima en **ambas** placas.
 >
-> El nivel de 10222 se midió con el kernel `6.18.50-2`, con una Pi 5 como Host y una Pi 4 como Target, a las dos velocidades que usan estos modos. A 100 Mbps: 12 000 tramas individuales de 10194 bytes sin perder ninguna, ráfagas sostenidas a la velocidad máxima de la línea en ambos sentidos y ningún contador de errores en movimiento en ninguno de los extremos. A 10 Mbps en Super Purist: otras 2000, mil en cada sentido, sin perder ninguna, con un tiempo de ida y vuelta de 16.607 ms en un sentido y 16.617 ms en el otro, frente a los 16.39 ms que predice la pura serialización de 10222 bytes, con desviaciones estándar de seis y siete microsegundos. Nada se reintentó ni se volvió a encolar, y ambos sentidos coinciden con un margen de 10 µs. Esto importa aunque Super Purist no pueda aprovechar el ancho de banda, porque la MTU persiste al cambiar de modo: el enlace sigue en 10222 mientras funciona a 10 Mbps, así que el nivel tiene que ser seguro ahí de todos modos. Con ese kernel no se ha sometido a una prueba prolongada a 1 Gbps, que es la velocidad del Modo Estándar en un sistema que no ha aplicado el [**Apéndice 8**](#21-appendix-8-optional-purist-network-speeds).
+> El nivel de 10222 se midió con el kernel `6.18.50-2`, con una Pi 5 como Host y una Pi 4 como Target, a las dos velocidades que usan estos modos. A 100 Mbps: 12 000 tramas individuales de 10194 bytes sin perder ninguna, ráfagas sostenidas a la velocidad máxima de la línea en ambos sentidos y ningún contador de errores en movimiento en ninguno de los extremos. A 10 Mbps en Super Purist: otras 2000, mil en cada sentido, sin perder ninguna, con un tiempo de ida y vuelta de 16.607 ms en un sentido y 16.617 ms en el otro, frente a los 16.39 ms que predice la pura serialización de 10222 bytes, con desviaciones estándar de seis y siete microsegundos. Nada se reintentó ni se volvió a encolar, y ambos sentidos coinciden con un margen de 10 µs. Esto importa aunque Super Purist no pueda aprovechar el ancho de banda, porque la MTU persiste al cambiar de modo: el enlace sigue en 10222 mientras funciona a 10 Mbps, así que el nivel tiene que ser seguro ahí de todos modos. Con ese kernel no se ha sometido a una prueba prolongada a 1 Gbps, que es la velocidad del Modo Estándar en un sistema que no ha aplicado el [**Apéndice 8**](#21-apéndice-8-velocidades-de-red-puristas-opcionales).
 >
 > **¿Por qué 3824 y no 3840?** Ambos son el mismo búfer del controlador medido en dos capas distintas, y ninguno fue nunca una propiedad del silicio. En los kernels de entonces, el controlador `bcmgenet` de la Raspberry Pi 4 fijaba su umbral de recepción en `0xF0` en unidades de 16 bytes: un **búfer de recepción de 3840 bytes**. Reste los 2 bytes de relleno de alineación y los 14 bytes de la cabecera Ethernet y obtendrá **3824**, la mayor MTU de nivel 3 que cabe; el nivel de 2032 es la misma aritmética sobre el búfer original de 2048 bytes.
 >
@@ -3104,7 +3104,7 @@ sudo sync && sudo reboot
 >
 > ### ✅ Punto de control: Verificar la configuración de red
 >
-> Si pudo habilitar el soporte de tramas Jumbo para su configuración, ahora es un buen momento para regresar al [**Apéndice 5**](#18-appendix-5-system-health-checks) y ejecutar el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target.
+> Si pudo habilitar el soporte de tramas Jumbo para su configuración, ahora es un buen momento para regresar al [**Apéndice 5**](#18-apéndice-5-comprobaciones-de-estado-del-sistema) y ejecutar el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target.
 >
 > ---
 
@@ -3181,7 +3181,7 @@ El proceso de actualización del sistema requiere una secuencia estricta para ga
 4. Seleccione **SELECT/UPDATE kernel**. Elija la versión exacta del kernel recomendada anteriormente en el [**Paso 4**](#44-ejecutar-actualizaciones-del-sistema-y-del-men%C3%BA).
 5. Vuelve a aplicar la corrección de `motd` de la [**Sección 5.1**](#51-preconfigurar-el-diretta-host) en el **Host**.
 6. Vuelva a aplicar el parche de `sudoers` de la [**Sección 7.2**](#72-corregir-la-precedencia-de-reglas-de-sudoers) en **ambos** (Target y Host).
-7. Reinicie el Target primero, seguido del Host. Si completó el [**Apéndice 9**](#22-appendix-9-optional-jumbo-frames-optimization), vuelva a ejecutarlo entero ahora, antes de continuar: un kernel nuevo puede transportar una MTU menor que la que tiene configurada y, hasta que lo haga, las transferencias grandes por el enlace pueden colgarse y la música puede no sonar.
+7. Reinicie el Target primero, seguido del Host. Si completó el [**Apéndice 9**](#22-apéndice-9-optimización-de-tramas-jumbo-opcional), vuelva a ejecutarlo entero ahora, antes de continuar: un kernel nuevo puede transportar una MTU menor que la que tiene configurada y, hasta que lo haga, las transferencias grandes por el enlace pueden colgarse y la música puede no sonar.
 8. Una vez en línea de nuevo, vuelva a ejecutar el script "Configurar la cadena de herramientas del compilador compatible" del [**Paso 8**](#8-instalaci%C3%B3n-y-configuraci%C3%B3n-del-software-diretta) en **ambos** (Target y Host).
 9. En el **Target**, ejecute el paso de instalación/actualización de Diretta detallado en la [**Sección 8.1**](#81-en-el-diretta-target).
 10. En el **Host**, ejecute el paso de instalación/actualización de Diretta detallado en la [**Sección 8.2**](#82-en-el-diretta-host).
@@ -3199,7 +3199,7 @@ El proceso de actualización del sistema requiere una secuencia estricta para ga
 >    ```bash
 >    purist-mode --revert
 >    ```
-> 3. Ejecute el script universal de control de calidad **System Health Check** (Comprobación de estado del sistema) del [**Apéndice 5**](#18-appendix-5-system-health-checks) tanto en el Host como en el Target.
+> 3. Ejecute el script universal de control de calidad **System Health Check** (Comprobación de estado del sistema) del [**Apéndice 5**](#18-apéndice-5-comprobaciones-de-estado-del-sistema) tanto en el Host como en el Target.
 > 4. Verifique cuidadosamente el resultado y resuelva cualquier problema de prioridad o afinidad de hilos aislados detectado por el script.
 >
 > ---
