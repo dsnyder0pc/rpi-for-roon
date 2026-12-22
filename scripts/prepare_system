@@ -326,7 +326,10 @@ if [ -d "/home/$TARGET_USER/.pyenv" ]; then
 fi
 
 echo "   - Clearing Pacman cache and metadata..."
-pacman -Scc --noconfirm &>/dev/null
+# Not --noconfirm: that takes the default answer, and the default for emptying
+# the cache is No.
+yes | pacman -Scc &>/dev/null
+echo "   - Package cache is now $(du -sh /var/cache/pacman/pkg | cut -f1)."
 
 echo "------------------------------------------------"
 

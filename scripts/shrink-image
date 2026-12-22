@@ -161,6 +161,9 @@ EOF
     sudo sed -i "s|^Server = ${CUSTOM_MIRROR}|# Server = ${CUSTOM_MIRROR}|" "$MIRROR_FILE"
   fi
 
+  echo "Emptying the pacman package cache..."
+  sudo find "${MOUNT_POINT}/var/cache/pacman/pkg" -mindepth 1 -delete || true
+
   if [ -f "${MOUNT_POINT}/etc/machine-id" ]; then
     echo "Removing existing machine-id..."
     sudo rm "${MOUNT_POINT}/etc/machine-id"
