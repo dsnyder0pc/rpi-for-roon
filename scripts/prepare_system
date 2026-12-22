@@ -94,11 +94,15 @@ fi
 
 echo "------------------------------------------------"
 
-# Step 3: Remove Roon Unique Identifiers
+# Step 3: Remove Roon Unique Identifiers and logs
+# Stopped first so it cannot write any of this back before the power-off.
+systemctl stop roonbridge.service 2>/dev/null || true
 echo "🧹 Removing Roon Bridge ID..."
 rm -fv /var/roon/RoonBridge/Settings/unique_id /var/roon/.rmembid
 echo "🧹 Removing RAAT Server ID..."
 rm -fv /var/roon/RAATServer/Settings/unique_id /var/roon/*/Settings/*.json
+echo "🧹 Removing Roon Bridge logs..."
+rm -fv /var/roon/*/Logs/*
 echo "🧹 Removing Roon IR Remote Extension Token..."
 rm -fv "/home/audiolinux/roon-ir-remote/.roon-token"
 # Host only, and the one piece of Web UI session state that persists. Its mere
