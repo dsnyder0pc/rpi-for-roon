@@ -170,6 +170,7 @@ EOF
   echo "Removing Roon unique identifiers..."
   sudo rm -fv "${MOUNT_POINT}/var/roon/RoonBridge/Settings/unique_id"
   sudo rm -fv "${MOUNT_POINT}/var/roon/.rmembid"
+  sudo rm -fv "${MOUNT_POINT}/var/roon/RoonBridge/Database/Registry/id"
   sudo rm -fv "${MOUNT_POINT}/var/roon/RAATServer/Settings/unique_id"
   sudo rm -fv "${MOUNT_POINT}"/var/roon/*/Settings/*.json
   sudo rm -fv "${MOUNT_POINT}"/var/roon/*/Logs/*

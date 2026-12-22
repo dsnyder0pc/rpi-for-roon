@@ -98,7 +98,7 @@ echo "------------------------------------------------"
 # Stopped first so it cannot write any of this back before the power-off.
 systemctl stop roonbridge.service 2>/dev/null || true
 echo "🧹 Removing Roon Bridge ID..."
-rm -fv /var/roon/RoonBridge/Settings/unique_id /var/roon/.rmembid
+rm -fv /var/roon/RoonBridge/Settings/unique_id /var/roon/.rmembid /var/roon/RoonBridge/Database/Registry/id
 echo "🧹 Removing RAAT Server ID..."
 rm -fv /var/roon/RAATServer/Settings/unique_id /var/roon/*/Settings/*.json
 echo "🧹 Removing Roon Bridge logs..."
