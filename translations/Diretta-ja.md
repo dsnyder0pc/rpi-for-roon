@@ -338,7 +338,7 @@ sudo pacman -S --noconfirm --needed dnsutils
 1.  ターミナルで`menu`を実行します。
 2.  **INSTALL/UPDATE menu**を選択します。
 3.  次の画面で**UPDATE system**を選択し、表示される指示に従って処理を完了させます。
-4.  システムアップデートの完了後、同じ画面で**UPDATE menu**を選択して最新バージョンのAudioLinuxスクリプトを取得します。*注意：* AudioLinuxの購入時に使用したメールアドレス、およびダウンロード用のユーザー名とパスワードが必要になります。
+4.  システムアップデートの完了後、同じ画面で**UPDATE menu**を選択して最新バージョンのAudioLinuxスクリプトを取得します。*注意：* AudioLinuxの購入時に使用したメールアドレス、およびダウンロード用のユーザー名とパスワードが必要になります。メニューを一度終了して開き直すまで、古いバージョン番号が表示されたままになります。
 5.  **SELECT/Update kernel**を選択します。「Your kernel」の横に表示されているバージョンが「Audiolinux LTS RT LTO」の後に記載されているバージョンと異なる場合は、オプション1の**Audiolinux LTS RT LTO (default)**を選択してカーネルを更新します。
 6.  メニューシステムを終了し、ターミナルに戻ります。
 
@@ -1013,10 +1013,21 @@ sudo sync && sudo reboot
     RestartSec=5
     EOT
     ```
+
+8.  上記の設定を有効にするため、両方のコンピューターでDirettaを再起動します。まずDiretta Targetで実行します：
+    ```bash
+    sudo systemctl restart diretta_alsa_target.service
+    ```
+    次にDiretta Hostで実行します：
+    ```bash
+    sudo systemctl daemon-reload
+    sudo systemctl restart diretta_alsa.service
+    ```
+
 > ---
 > ### ✅ Checkpoint: コアシステムの動作確認
 >
-> これで、基本的なDirettaおよびRoonシステムが完全に機能する状態になったはずです。すべてのサービスと接続を確認するために、[**付録 5**](#18-付録-5システムヘルスチェック)に進み、HostとTargetの両方で共通の**System Health Check（システムヘルスチェック）**コマンドを実行してください。
+> これで、基本的なDirettaシステムが完全に機能する状態になったはずです。すべてのサービスと接続を確認するために、[**付録 5**](#18-付録-5システムヘルスチェック)に進み、HostとTargetの両方で共通の**System Health Check（システムヘルスチェック）**コマンドを実行してください。
 >
 > ---
 
@@ -1226,6 +1237,8 @@ EOT
 ```bash
 yay -S argonone-c-git
 ```
+
+`yay`は、クリーンビルドするパッケージ、表示する差分、続行するかどうかを尋ねます。いずれも`Enter`を押して既定値を選択してください。
 
 **注意：** 上記のコマンドがコンパイルエラーで失敗した場合は、以下の手動手順を試してパッケージを修正およびインストールできます：
 ```bash
@@ -1756,6 +1769,9 @@ Diretta Targetコンピュータ上では、Direttaプロトコルを使用し�
 
 ### ステップ 1：`purist-mode`スクリプトのインストール **（Diretta Targetコンピュータのみで実施）**
 ```bash
+# Purist Modeがすでにインストールされ有効な場合は、ダウンロードできるように無効にする
+[ -x /usr/local/bin/purist-mode ] && purist-mode --revert
+
 curl -LO https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/purist-mode
 sudo install -m 0755 purist-mode /usr/local/bin
 rm purist-mode
@@ -1842,6 +1858,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable purist-mode-revert-on-boot.service
 sudo systemctl enable purist-mode-auto.service
 ```
+
+**注意：** 他の付録に進む予定がある場合は、下のステップ3を完了してから、Targetで`purist-mode-auto-disable`を実行してください。Purist ModeはDNSを無効にするため、その後のTargetでのダウンロードが失敗します。すべて完了したら、`purist-mode-auto-enable`で再び有効にしてください。
 
 ---
 
@@ -2180,7 +2198,7 @@ source ~/.bashrc
 2.  **専用SSH鍵の生成：**
     Webアプリ専用の新しいSSH鍵ペアを作成します。これにはパスフレーズを設定しないでください。
     ```bash
-    ssh-keygen -t ed25519 -f ~/.ssh/purist_app_key -N "" -C "purist-app-key"
+    [ -f ~/.ssh/purist_app_key ] || ssh-keygen -t ed25519 -f ~/.ssh/purist_app_key -N "" -C "purist-app-key"
     ```
 
 3.  **SSHの構成とTargetへの鍵のコピー：**
@@ -2211,7 +2229,7 @@ source ~/.bashrc
     Targetにログイン後、このスクリプトを実行して'purist-app'ユーザーに鍵を登録します。
     ```bash
     echo "--> ターゲットでセットアップスクリプトを実行しています..."
-    set -e
+    if [ -s purist_app_key.pub ]; then
     # コピーしたファイルから公開鍵を読み取る
     PUB_KEY=$(cat purist_app_key.pub)
 
@@ -2230,6 +2248,9 @@ source ~/.bashrc
     rm purist_app_key.pub
 
     echo "✅ SSH鍵がターゲットで正常に承認されました。"
+    else
+      echo "purist_app_key.pubが見つかりません。先にHostで前のステップをやり直してください。"
+    fi
     ```
 
 5.  **リモートコマンドの手動テスト（推奨）：**
@@ -2510,7 +2531,7 @@ source ~/.bashrc
 
 ### **チェックの実行方法**
 
-HostまたはTargetのいずれかで、以下の単一のコマンドを実行します。QAスクリプトをダウンロードして実行し、システムの詳細なステータスレポートを出力します。
+HostまたはTargetのいずれかで、以下の単一のコマンドを実行します。QAスクリプトをダウンロードして実行し、システムの詳細なステータスレポートを出力します。再起動した直後は、起動の遅いサービスがあるため、先に1分ほど待ってください。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/main/scripts/qa.sh | sudo bash

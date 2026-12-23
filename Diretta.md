@@ -179,7 +179,7 @@ A complete bill of materials is provided below. While other parts can be substit
 ## 2. Initial Image Preparation
 
 1.  **Purchase and Download:** Obtain the AudioLinux image from the [official website](https://www.audio-linux.com/). You will receive a link to download a `.img.gz` or `.img.xz` file via email typically within 24 hours of purchase.
-2.  **Flash the Image:** Use [Raspberry Pi Imager](https://www.raspberrypi.com/software/)) to write the downloaded AudioLinux image to **both** microSD cards.
+2.  **Flash the Image:** Use [Raspberry Pi Imager](https://www.raspberrypi.com/software/) to write the downloaded AudioLinux image to **both** microSD cards.
 
 ---
 
@@ -338,7 +338,7 @@ Use the AudioLinux menu system to perform all updates. Have your email from Pier
 1.  Run `menu` in the terminal.
 2.  Select **INSTALL/UPDATE menu**.
 3.  On the next screen, select **UPDATE system**, follow the prompts and let the process complete.
-4.  After the system update finishes, select **UPDATE menu** from the same screen to get the latest version of the AudioLinux scripts. *Note:* You will need the email address you used to purchase AudioLinux and your download username and password.
+4.  After the system update finishes, select **UPDATE menu** from the same screen to get the latest version of the AudioLinux scripts. *Note:* You will need the email address you used to purchase AudioLinux and your download username and password. The menu keeps showing the old version number until you exit and open it again.
 5.  Select **SELECT/Update kernel**. If the version next to "Your kernel" is different from the version listed after "Audiolinux LTS RT LTO", select option 1, **Audiolinux LTS RT LTO (default)** to update the kernel.
 6.  Exit the menu system to get back to the terminal.
 
@@ -1013,10 +1013,21 @@ sudo sync && sudo reboot
     RestartSec=5
     EOT
     ```
+
+8.  Restart Diretta on both computers so that the settings above take effect. On the Diretta Target:
+    ```bash
+    sudo systemctl restart diretta_alsa_target.service
+    ```
+    Then on the Diretta Host:
+    ```bash
+    sudo systemctl daemon-reload
+    sudo systemctl restart diretta_alsa.service
+    ```
+
 > ---
 > ### ✅ Checkpoint: Verify Your Core System
 >
-> Your core Diretta and Roon system should now be fully functional. To verify all services and connections, please proceed to [**Appendix 5**](#18-appendix-5-system-health-checks) and run the universal **System Health Check** command on both the Host and the Target.
+> Your core Diretta system should now be fully functional. To verify all services and connections, please proceed to [**Appendix 5**](#18-appendix-5-system-health-checks) and run the universal **System Health Check** command on both the Host and the Target.
 >
 > ---
 
@@ -1226,6 +1237,8 @@ EOT
 ```bash
 yay -S argonone-c-git
 ```
+
+`yay` asks which packages to clean build, which diffs to show, and whether to proceed. Press `Enter` each time to accept the default.
 
 **Note:** If the above command fails with compiler errors, you can try this manual procedure to fix and install the package:
 ```bash
@@ -1756,6 +1769,9 @@ There is minimal network and background activity on the Diretta Target computer 
 
 ### Step 1: Install the `purist-mode` script **(only on the Diretta Target computer)**
 ```bash
+# If Purist Mode is already installed and active, turn it off so the download works
+[ -x /usr/local/bin/purist-mode ] && purist-mode --revert
+
 curl -LO https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/purist-mode
 sudo install -m 0755 purist-mode /usr/local/bin
 rm purist-mode
@@ -1842,6 +1858,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable purist-mode-revert-on-boot.service
 sudo systemctl enable purist-mode-auto.service
 ```
+
+**Note:** If you plan to continue with the other appendices, complete Step 3 below and then run `purist-mode-auto-disable` on the Target. Purist Mode turns off DNS, so later downloads on the Target would fail. Turn it back on with `purist-mode-auto-enable` when you have finished.
 
 ---
 
@@ -2180,7 +2198,7 @@ Now, on the **Diretta Host**, we will perform all the steps to install and confi
 2.  **Generate a Dedicated SSH Key:**
     This creates a new SSH key pair specifically for the web app. It will have no passphrase.
     ```bash
-    ssh-keygen -t ed25519 -f ~/.ssh/purist_app_key -N "" -C "purist-app-key"
+    [ -f ~/.ssh/purist_app_key ] || ssh-keygen -t ed25519 -f ~/.ssh/purist_app_key -N "" -C "purist-app-key"
     ```
 
 3.  **Confirure SSH and Copy the Key to the Target:**
@@ -2211,7 +2229,7 @@ Now, on the **Diretta Host**, we will perform all the steps to install and confi
     Once you are logged in to the Target, run this script to set up the key for the 'purist-app' user
     ```bash
     echo "--> Running setup script on the Target..."
-    set -e
+    if [ -s purist_app_key.pub ]; then
     # Read the public key from the file we just copied
     PUB_KEY=$(cat purist_app_key.pub)
 
@@ -2230,6 +2248,9 @@ Now, on the **Diretta Host**, we will perform all the steps to install and confi
     rm purist_app_key.pub
 
     echo "✅ SSH key has been successfully authorized on the Target."
+    else
+      echo "purist_app_key.pub not found. Repeat the previous step on the Host first."
+    fi
     ```
 
 5.  **Manually Test the Remote Commands (Recommended):**
@@ -2510,7 +2531,7 @@ We've created a smart script that automatically detects whether you are running 
 
 ### **How to Run the Check**
 
-On either the Host or the Target, run the following single command. It will download and execute the QA script, providing a detailed report of your system's status.
+On either the Host or the Target, run the following single command. It will download and execute the QA script, providing a detailed report of your system's status. If you have just rebooted, wait about a minute first, because some services start late.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/main/scripts/qa.sh | sudo bash

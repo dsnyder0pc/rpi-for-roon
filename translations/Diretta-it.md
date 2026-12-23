@@ -338,7 +338,7 @@ Utilizzate il sistema di menu di AudioLinux per eseguire tutti gli aggiornamenti
 1.  Eseguite `menu` nel terminale.
 2.  Selezionate **INSTALL/UPDATE menu**.
 3.  Nella schermata successiva, selezionate **UPDATE system**, seguite le istruzioni e lasciate che il processo si completi.
-4.  Al termine dell'aggiornamento del sistema, selezionate **UPDATE menu** dalla stessa schermata per ottenere la versione più recente degli script di AudioLinux. *Nota:* Avrete bisogno dell'indirizzo e-mail utilizzato per acquistare AudioLinux e del vostro nome utente e password di download.
+4.  Al termine dell'aggiornamento del sistema, selezionate **UPDATE menu** dalla stessa schermata per ottenere la versione più recente degli script di AudioLinux. *Nota:* Avrete bisogno dell'indirizzo e-mail utilizzato per acquistare AudioLinux e del vostro nome utente e password di download. Il menu continua a mostrare il vecchio numero di versione finché non si esce e lo si riapre.
 5.  Selezionate **SELECT/Update kernel**. Se la versione accanto a "Your kernel" è diversa da quella indicata dopo "Audiolinux LTS RT LTO", selezionate l'opzione 1, **Audiolinux LTS RT LTO (default)**, per aggiornare il kernel.
 6.  Uscite dal sistema di menu per tornare al terminale.
 
@@ -1013,10 +1013,21 @@ sudo sync && sudo reboot
     RestartSec=5
     EOT
     ```
+
+8.  Riavviate Diretta su entrambi i computer affinché le impostazioni precedenti abbiano effetto. Sul Diretta Target:
+    ```bash
+    sudo systemctl restart diretta_alsa_target.service
+    ```
+    Poi sul Diretta Host:
+    ```bash
+    sudo systemctl daemon-reload
+    sudo systemctl restart diretta_alsa.service
+    ```
+
 > ---
 > ### ✅ Checkpoint: Verificare il sistema di base
 >
-> Il vostro sistema base Diretta e Roon dovrebbe ora essere completamente funzionante. Per verificare tutti i servizi e le connessioni, procedete all'[**Appendice 5**](#18-appendice-5-verifiche-dello-stato-del-sistema) ed eseguite il comando universale di **System Health Check** sia sull'Host che sul Target.
+> Il vostro sistema base Diretta dovrebbe ora essere completamente funzionante. Per verificare tutti i servizi e le connessioni, procedete all'[**Appendice 5**](#18-appendice-5-verifiche-dello-stato-del-sistema) ed eseguite il comando universale di **System Health Check** sia sull'Host che sul Target.
 >
 > ---
 
@@ -1226,6 +1237,8 @@ EOT
 ```bash
 yay -S argonone-c-git
 ```
+
+`yay` chiede quali pacchetti ricompilare da zero, quali differenze mostrare e se procedere. Premete `Enter` ogni volta per accettare l'opzione predefinita.
 
 **Nota:** Se il comando precedente fallisce con errori del compilatore, potete provare questa procedura manuale per correggere e installare il pacchetto:
 ```bash
@@ -1756,6 +1769,9 @@ Sul computer Diretta Target l'attività di rete e di background non correlata al
 
 ### Passaggio 1: Installare lo script `purist-mode` **(solo sul computer Diretta Target)**
 ```bash
+# Se Purist Mode è già installato e attivo, disattivarlo affinché il download funzioni
+[ -x /usr/local/bin/purist-mode ] && purist-mode --revert
+
 curl -LO https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/purist-mode
 sudo install -m 0755 purist-mode /usr/local/bin
 rm purist-mode
@@ -1842,6 +1858,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable purist-mode-revert-on-boot.service
 sudo systemctl enable purist-mode-auto.service
 ```
+
+**Nota:** Se intendete proseguire con le altre appendici, completate il Passo 3 qui sotto e poi eseguite `purist-mode-auto-disable` sul Target. Purist Mode disattiva il DNS, quindi i download successivi sul Target non riuscirebbero. Riattivatelo con `purist-mode-auto-enable` quando avete finito.
 
 ---
 
@@ -2180,7 +2198,7 @@ Ora, sul **Diretta Host**, eseguiremo tutti i passaggi per installare e configur
 2.  **Generare una chiave SSH dedicata:**
     Questo crea una nuova coppia di chiavi SSH specificamente per l'app web. Non avrà passphrase.
     ```bash
-    ssh-keygen -t ed25519 -f ~/.ssh/purist_app_key -N "" -C "purist-app-key"
+    [ -f ~/.ssh/purist_app_key ] || ssh-keygen -t ed25519 -f ~/.ssh/purist_app_key -N "" -C "purist-app-key"
     ```
 
 3.  **Configurare SSH e copiare la chiave sul Target:**
@@ -2211,7 +2229,7 @@ Ora, sul **Diretta Host**, eseguiremo tutti i passaggi per installare e configur
     Una volta effettuato l'accesso al Target, eseguite questo script per configurare la chiave per l'utente 'purist-app'
     ```bash
     echo "--> Esecuzione dello script di configurazione sul Target in corso..."
-    set -e
+    if [ -s purist_app_key.pub ]; then
     # Legge la chiave pubblica dal file appena copiato
     PUB_KEY=$(cat purist_app_key.pub)
 
@@ -2230,6 +2248,9 @@ Ora, sul **Diretta Host**, eseguiremo tutti i passaggi per installare e configur
     rm purist_app_key.pub
 
     echo "✅ La chiave SSH è stata autorizzata con successo sul Target."
+    else
+      echo "purist_app_key.pub non trovato. Ripetete prima il passaggio precedente sull'Host."
+    fi
     ```
 
 5.  **Testare manualmente i comandi remoti (Consigliato):**
@@ -2510,7 +2531,7 @@ Abbiamo creato uno script intelligente che rileva automaticamente se lo si sta e
 
 ### **Come eseguire il controllo**
 
-Su uno dei due Host o Target, eseguite il seguente singolo comando. Scaricherà ed eseguirà lo script di QA, fornendo un report dettagliato sullo stato del sistema.
+Su uno dei due Host o Target, eseguite il seguente singolo comando. Scaricherà ed eseguirà lo script di QA, fornendo un report dettagliato sullo stato del sistema. Se avete appena riavviato, attendete prima circa un minuto, perché alcuni servizi si avviano in ritardo.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/main/scripts/qa.sh | sudo bash

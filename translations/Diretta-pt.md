@@ -179,7 +179,7 @@ Uma lista completa de materiais é fornecida abaixo. Embora outras partes possam
 ## 2. Preparação Inicial da Imagem
 
 1.  **Comprar e Baixar:** Obtenha a imagem do AudioLinux no [site oficial](https://www.audio-linux.com/). Você receberá um link para baixar um arquivo `.img.gz` ou `.img.xz` por e-mail, normalmente dentro de 24 horas após a compra.
-2.  **Gravar a Imagem:** Use o [Raspberry Pi Imager](https://www.raspberrypi.com/software/)) para gravar a imagem baixada do AudioLinux em **ambos** os cartões microSD.
+2.  **Gravar a Imagem:** Use o [Raspberry Pi Imager](https://www.raspberrypi.com/software/) para gravar a imagem baixada do AudioLinux em **ambos** os cartões microSD.
 
 ---
 
@@ -338,7 +338,7 @@ Use o sistema de menus do AudioLinux para realizar todas as atualizações. Tenh
 1.  Execute `menu` no terminal.
 2.  Selecione **INSTALL/UPDATE menu**.
 3.  Na próxima tela, selecione **UPDATE system**, siga as instruções e deixe o processo ser concluído.
-4.  Após a conclusão da atualização do sistema, selecione **UPDATE menu** na mesma tela para obter a versão mais recente dos scripts do AudioLinux. *Nota:* Você precisará do endereço de e-mail que usou para comprar o AudioLinux e de seu nome de usuário e senha de download.
+4.  Após a conclusão da atualização do sistema, selecione **UPDATE menu** na mesma tela para obter a versão mais recente dos scripts do AudioLinux. *Nota:* Você precisará do endereço de e-mail que usou para comprar o AudioLinux e de seu nome de usuário e senha de download. O menu continua mostrando o número da versão antiga até que você saia e o abra novamente.
 5.  Selecione **SELECT/Update kernel**. Se a versão ao lado de "Your kernel" for diferente da versão listada após "Audiolinux LTS RT LTO", selecione a opção 1, **Audiolinux LTS RT LTO (default)**, para atualizar o kernel.
 6.  Saia do sistema de menus para voltar ao terminal.
 
@@ -1013,10 +1013,21 @@ sudo sync && sudo reboot
     RestartSec=5
     EOT
     ```
+
+8.  Reinicie o Diretta em ambos os computadores para que as configurações acima entrem em vigor. No Diretta Target:
+    ```bash
+    sudo systemctl restart diretta_alsa_target.service
+    ```
+    Depois, no Diretta Host:
+    ```bash
+    sudo systemctl daemon-reload
+    sudo systemctl restart diretta_alsa.service
+    ```
+
 > ---
 > ### ✅ Ponto de Controle: Verificar seu Sistema Central
 >
-> Seu sistema core Diretta e Roon deve estar totalmente funcional agora. Para verificar todos os serviços e conexões, por favor, prossiga para o [**Apêndice 5**](#18-apêndice-5-verificações-de-saúde-do-sistema) e execute o comando universal de **Verificação de Saúde do Sistema** em ambos o Host e o Target.
+> Seu sistema core Diretta deve estar totalmente funcional agora. Para verificar todos os serviços e conexões, por favor, prossiga para o [**Apêndice 5**](#18-apêndice-5-verificações-de-saúde-do-sistema) e execute o comando universal de **Verificação de Saúde do Sistema** em ambos o Host e o Target.
 >
 > ---
 
@@ -1226,6 +1237,8 @@ EOT
 ```bash
 yay -S argonone-c-git
 ```
+
+O `yay` pergunta quais pacotes recompilar do zero, quais diferenças mostrar e se deve prosseguir. Pressione `Enter` todas as vezes para aceitar o padrão.
 
 **Nota:** Se o comando acima falhar com erros de compilador, você pode tentar este procedimento manual para corrigir e instalar o pacote:
 ```bash
@@ -1756,6 +1769,9 @@ Existe uma atividade mínima de rede e de segundo plano no computador Diretta Ta
 
 ### Passo 1: Instalar o script purist-mode (apenas no computador Target Diretta)
 ```bash
+# Se o Purist Mode já estiver instalado e ativo, desativá-lo para que o download funcione
+[ -x /usr/local/bin/purist-mode ] && purist-mode --revert
+
 curl -LO https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/purist-mode
 sudo install -m 0755 purist-mode /usr/local/bin
 rm purist-mode
@@ -1842,6 +1858,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable purist-mode-revert-on-boot.service
 sudo systemctl enable purist-mode-auto.service
 ```
+
+**Nota:** Se você pretende continuar com os outros apêndices, conclua o Passo 3 abaixo e depois execute `purist-mode-auto-disable` no Target. O Purist Mode desativa o DNS, portanto downloads posteriores no Target falhariam. Ative-o novamente com `purist-mode-auto-enable` quando terminar.
 
 ---
 
@@ -2180,7 +2198,7 @@ Agora, no **Host Diretta**, realizaremos todas as etapas para instalar e configu
 2.  **Gerar uma Chave SSH Dedicada:**
     Isso cria um novo par de chaves SSH especificamente para o aplicativo web. Ele não terá frase secreta (passphrase).
     ```bash
-    ssh-keygen -t ed25519 -f ~/.ssh/purist_app_key -N "" -C "purist-app-key"
+    [ -f ~/.ssh/purist_app_key ] || ssh-keygen -t ed25519 -f ~/.ssh/purist_app_key -N "" -C "purist-app-key"
     ```
 
 3.  **Configurar SSH e Copiar a Chave para o Target:**
@@ -2211,7 +2229,7 @@ Agora, no **Host Diretta**, realizaremos todas as etapas para instalar e configu
     Uma vez logado no Target, execute este script para configurar a chave para o usuário 'purist-app'
     ```bash
     echo "--> Executando o script de configuração no Target..."
-    set -e
+    if [ -s purist_app_key.pub ]; then
     # Ler a chave pública do arquivo que acabamos de copiar
     PUB_KEY=$(cat purist_app_key.pub)
 
@@ -2230,6 +2248,9 @@ Agora, no **Host Diretta**, realizaremos todas as etapas para instalar e configu
     rm purist_app_key.pub
 
     echo "✅ A chave SSH foi autorizada com sucesso no Target."
+    else
+      echo "purist_app_key.pub não encontrado. Repita primeiro o passo anterior no Host."
+    fi
     ```
 
 5.  **Testar Manualmente os Comandos Remotos (Recomendado):**
@@ -2510,7 +2531,7 @@ Criamos um script inteligente que detecta automaticamente se você o está execu
 
 ### **Como Executar a Verificação**
 
-No Host ou no Target, execute o seguinte comando único. Ele baixará e executará o script de QA, fornecendo um relatório detalhado do status do seu sistema.
+No Host ou no Target, execute o seguinte comando único. Ele baixará e executará o script de QA, fornecendo um relatório detalhado do status do seu sistema. Se você acabou de reiniciar, aguarde primeiro cerca de um minuto, pois alguns serviços demoram a iniciar.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/main/scripts/qa.sh | sudo bash

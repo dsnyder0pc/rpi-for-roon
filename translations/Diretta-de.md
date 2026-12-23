@@ -338,7 +338,7 @@ Nutzen Sie das AudioLinux-Menüsystem, um alle Updates durchzuführen. Halten Si
 1.  Führen Sie `menu` im Terminal aus.
 2.  Wählen Sie **INSTALL/UPDATE menu**.
 3.  Wählen Sie auf dem nächsten Bildschirm **UPDATE system**, folgen Sie den Anweisungen und warten Sie, bis der Vorgang abgeschlossen ist.
-4.  Nachdem das System-Update abgeschlossen ist, wählen Sie auf demselben Bildschirm **UPDATE menu**, um die neueste Version der AudioLinux-Skripte zu erhalten. *Hinweis:* Sie benötigen die E-Mail-Adresse, mit der Sie AudioLinux erworben haben, sowie Ihren Download-Benutzernamen und Ihr Passwort.
+4.  Nachdem das System-Update abgeschlossen ist, wählen Sie auf demselben Bildschirm **UPDATE menu**, um die neueste Version der AudioLinux-Skripte zu erhalten. *Hinweis:* Sie benötigen die E-Mail-Adresse, mit der Sie AudioLinux erworben haben, sowie Ihren Download-Benutzernamen und Ihr Passwort. Das Menü zeigt weiterhin die alte Versionsnummer an, bis Sie es beenden und erneut öffnen.
 5.  Wählen Sie **SELECT/Update kernel**. Wenn sich die Version neben „Your kernel“ von der nach „Audiolinux LTS RT LTO“ aufgeführten Version unterscheidet, wählen Sie Option 1, **Audiolinux LTS RT LTO (default)**, um den Kernel zu aktualisieren.
 6.  Verlassen Sie das Menüsystem, um zum Terminal zurückzukehren.
 
@@ -1013,10 +1013,21 @@ sudo sync && sudo reboot
     RestartSec=5
     EOT
     ```
+
+8.  Starten Sie Diretta auf beiden Computern neu, damit die obigen Einstellungen wirksam werden. Auf dem Diretta Target:
+    ```bash
+    sudo systemctl restart diretta_alsa_target.service
+    ```
+    Danach auf dem Diretta Host:
+    ```bash
+    sudo systemctl daemon-reload
+    sudo systemctl restart diretta_alsa.service
+    ```
+
 > ---
 > ### ✅ Checkpoint: Kernsystem überprüfen
 >
-> Ihr Diretta- und Roon-Kernsystem sollte nun voll funktionsfähig sein. Um alle Dienste und Verbindungen zu überprüfen, fahren Sie bitte mit [**Anhang 5**](#18-anhang-5-system-gesundheitschecks) fort und führen Sie den universellen Befehl **System-Gesundheitscheck** sowohl auf dem Host als auch auf dem Target aus.
+> Ihr Diretta-Kernsystem sollte nun voll funktionsfähig sein. Um alle Dienste und Verbindungen zu überprüfen, fahren Sie bitte mit [**Anhang 5**](#18-anhang-5-system-gesundheitschecks) fort und führen Sie den universellen Befehl **System-Gesundheitscheck** sowohl auf dem Host als auch auf dem Target aus.
 >
 > ---
 
@@ -1226,6 +1237,8 @@ EOT
 ```bash
 yay -S argonone-c-git
 ```
+
+`yay` fragt, welche Pakete sauber neu gebaut werden sollen, welche Diffs angezeigt werden sollen und ob fortgefahren werden soll. Drücken Sie jedes Mal `Enter`, um die Vorgabe zu übernehmen.
 
 **Hinweis:** Wenn der obige Befehl mit Kompilierungsfehlern fehlschlägt, können Sie dieses manuelle Verfahren ausprobieren, um das Paket zu reparieren und zu installieren:
 ```bash
@@ -1756,6 +1769,9 @@ Auf dem Diretta-Target-Computer gibt es nur minimale Netzwerk- und Hintergrundak
 
 ### Schritt 1: Das `purist-mode`-Skript installieren **(nur auf dem Diretta-Target-Computer)**
 ```bash
+# Falls der Purist Mode bereits installiert und aktiv ist, ausschalten, damit der Download funktioniert
+[ -x /usr/local/bin/purist-mode ] && purist-mode --revert
+
 curl -LO https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/purist-mode
 sudo install -m 0755 purist-mode /usr/local/bin
 rm purist-mode
@@ -1842,6 +1858,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable purist-mode-revert-on-boot.service
 sudo systemctl enable purist-mode-auto.service
 ```
+
+**Hinweis:** Wenn Sie mit den weiteren Anhängen fortfahren möchten, schließen Sie zuerst Schritt 3 unten ab und führen Sie dann `purist-mode-auto-disable` auf dem Target aus. Der Purist Mode schaltet DNS ab, sodass spätere Downloads auf dem Target fehlschlagen würden. Schalten Sie ihn mit `purist-mode-auto-enable` wieder ein, wenn Sie fertig sind.
 
 ---
 
@@ -2180,7 +2198,7 @@ Nun führen wir auf dem **Diretta-Host** alle Schritte zur Installation und Konf
 2.  **Einen dedizierten SSH-Schlüssel generieren:**
     Dies erstellt ein neues SSH-Schlüsselpaar speziell für die Web-App. Es wird keine Passphrase vergeben.
     ```bash
-    ssh-keygen -t ed25519 -f ~/.ssh/purist_app_key -N "" -C "purist-app-key"
+    [ -f ~/.ssh/purist_app_key ] || ssh-keygen -t ed25519 -f ~/.ssh/purist_app_key -N "" -C "purist-app-key"
     ```
 
 3.  **SSH konfigurieren und den Schlüssel auf das Target kopieren:**
@@ -2211,7 +2229,7 @@ Nun führen wir auf dem **Diretta-Host** alle Schritte zur Installation und Konf
     Sobald Sie auf dem Target eingeloggt sind, führen Sie dieses Skript aus, um den Schlüssel für den Benutzer 'purist-app' einzurichten
     ```bash
     echo "--> Setup-Skript wird auf dem Target ausgeführt..."
-    set -e
+    if [ -s purist_app_key.pub ]; then
     # Den öffentlichen Schlüssel aus der soeben kopierten Datei lesen
     PUB_KEY=$(cat purist_app_key.pub)
 
@@ -2230,6 +2248,9 @@ Nun führen wir auf dem **Diretta-Host** alle Schritte zur Installation und Konf
     rm purist_app_key.pub
 
     echo "✅ SSH-Schlüssel wurde erfolgreich auf dem Target autorisiert."
+    else
+      echo "purist_app_key.pub nicht gefunden. Wiederholen Sie zuerst den vorherigen Schritt auf dem Host."
+    fi
     ```
 
 5.  **Die Remote-Befehle manuell testen (Empfohlen):**
@@ -2510,7 +2531,7 @@ Wir haben ein intelligentes Skript erstellt, das automatisch erkennt, ob Sie es 
 
 ### **So führen Sie den Check aus**
 
-Führen Sie auf dem Host oder dem Target den folgenden einzelnen Befehl aus. Er lädt das QA-Skript herunter und führt es aus, was einen detaillierten Bericht über den Status Ihres Systems liefert.
+Führen Sie auf dem Host oder dem Target den folgenden einzelnen Befehl aus. Er lädt das QA-Skript herunter und führt es aus, was einen detaillierten Bericht über den Status Ihres Systems liefert. Wenn Sie gerade neu gestartet haben, warten Sie zuerst etwa eine Minute, da einige Dienste verzögert starten.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/main/scripts/qa.sh | sudo bash
