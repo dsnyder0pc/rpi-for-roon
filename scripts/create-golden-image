@@ -197,6 +197,11 @@ fi
 DETECTED_MTU=$(awk -F= '/^MTUBytes=/ {print $2}' "${TMP_MOUNT}/etc/systemd/network/end0.network" 2>/dev/null)
 [ -n "${DETECTED_MTU}" ] && echo "   - Auto-detected link MTU: ${DETECTED_MTU}"
 
+# The AudioLinux version, for the name of a finished image. Read from the login
+# banner, because prepare_system blanks the copy in /opt/configuration/data.
+AL_VER=$(grep -m1 -oE 'version [0-9]+\.[0-9]+\.[0-9]+' "${TMP_MOUNT}/etc/motd" 2>/dev/null | tr -dc '0-9' || true)
+[ -n "${AL_VER}" ] && echo "   - Auto-detected AudioLinux version: v${AL_VER}"
+
 # 4. Clear Web UI session state that must never ship
 # set-link-speed.sh advertises 10 Mbps at boot on the mere existence of this
 # flag, so a Host captured mid-Super-Purist would hand that link speed to every
@@ -293,9 +298,15 @@ fi
 # --- Calculation and Execution ---
 
 # 1. Construct the final filename
-# -golden stays the last token of this family, so the Roon marker goes before
-# it: diretta-host_v148_5_1-apdx9-roon-golden.img beside the plain one.
-FILENAME="diretta-${IMG_TYPE}${DIRETTA_VER}-${IMG_STAGE}${IMG_ROON}-golden.img"
+# A card through Appendix 9 is a finished image, so it gets the name it is
+# delivered under: diretta-host_v160_4_1-v550.img, with -roon last when Roon
+# Bridge is on it. Earlier stages, and a card whose versions could not be read,
+# keep the working name: diretta-host_v148_5_1-apdx7-golden.img.
+if [ "${IMG_STAGE}" = "apdx9" ] && [ -n "${DIRETTA_VER}" ] && [ -n "${AL_VER}" ]; then
+  FILENAME="diretta-${IMG_TYPE}${DIRETTA_VER}-v${AL_VER}${IMG_ROON}.img"
+else
+  FILENAME="diretta-${IMG_TYPE}${DIRETTA_VER}-${IMG_STAGE}${IMG_ROON}-golden.img"
+fi
 
 # Refuse to silently overwrite. dd would truncate an existing image without a
 # word, and the one it truncates is the finished article waiting to be sent.

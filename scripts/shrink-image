@@ -41,6 +41,80 @@ if ! command -v pishrink.sh &> /dev/null; then
   fi
 fi
 
+# --- Tighten and wipe an image that PiShrink has finished with ---
+# PiShrink shrinks to whatever `resize2fs -P` reports, and that estimate gives no
+# credit for free gaps between files. A Host is full of them after building
+# Python, so its image came out 2 GB larger than its contents. PiShrink also
+# zeroes free space by filling it with one file, which can miss blocks ext4 holds
+# back even from root; a deleted copy of the menu's data file (email address,
+# public IP, location) survived that way.
+#
+# All work is done on copies. The image is replaced only if every check passes,
+# so a failure here leaves PiShrink's result as it was.
+tighten_image() (
+  set -e
+  img="$1"
+  tmp_fs="${img}.tighten-fs"
+  tmp_img="${img}.tighten-img"
+  done_ok=""
+  # shellcheck disable=SC2329
+  finish() {
+    rm -f "${tmp_fs}" "${tmp_img}"
+    if [ -z "${done_ok}" ]; then
+      echo "Tightening failed. ${img} is still as PiShrink left it: do not share it." >&2
+    fi
+  }
+  trap finish EXIT
+
+  start=$(sfdisk -d "${img}" | sed -nE 's/.*start= *([0-9]+),.*/\1/p' | sed -n 2p)
+  if ! [[ "${start}" =~ ^[0-9]+$ ]]; then
+    echo "Could not find the root partition in ${img}." >&2
+    exit 1
+  fi
+
+  dd if="${img}" of="${tmp_fs}" bs=4M iflag=skip_bytes skip=$((start * 512)) conv=sparse status=none
+
+  # Exit status 1 means "errors corrected", which is fine here
+  e2fsck -fy "${tmp_fs}" > /dev/null 2>&1 || [ $? -eq 1 ]
+
+  info=$(dumpe2fs -h "${tmp_fs}" 2> /dev/null)
+  blocks=$(awk -F: '/^Block count/ {print $2 + 0}' <<< "${info}")
+  free=$(awk -F: '/^Free blocks/ {print $2 + 0}' <<< "${info}")
+  bsize=$(awk -F: '/^Block size/ {print $2 + 0}' <<< "${info}")
+
+  # What is in use plus 2%. -f because this is below resize2fs's own estimate.
+  want=$(((blocks - free) * 102 / 100))
+  if [ "${want}" -lt "${blocks}" ]; then
+    resize2fs -f "${tmp_fs}" "${want}" > /dev/null 2>&1
+  else
+    want="${blocks}"
+  fi
+
+  # Punch out every unused block, then require a clean filesystem
+  e2fsck -fy -E discard "${tmp_fs}" > /dev/null 2>&1 || [ $? -eq 1 ]
+  e2fsck -fn "${tmp_fs}" > /dev/null 2>&1
+
+  # Reassemble: everything before the root partition, then the filesystem
+  sectors=$((want * bsize / 512))
+  dd if="${img}" of="${tmp_img}" bs=4M iflag=count_bytes count=$((start * 512)) status=none
+  dd if="${tmp_fs}" of="${tmp_img}" bs=4M oflag=seek_bytes seek=$((start * 512)) conv=sparse,notrunc status=none
+  truncate -s $(((start + sectors) * 512)) "${tmp_img}"
+  echo "${start},${sectors}" | sfdisk -q --no-reread --no-tell-kernel -N 2 "${tmp_img}"
+
+  # Not anchored to the line start: in a raw image the file follows binary data
+  if LC_ALL=C grep -aqE 'EMAIL=[A-Za-z0-9._+-]+@' "${tmp_img}"; then
+    echo "An email address from the menu data is still in the image." >&2
+    exit 1
+  fi
+
+  before=$(stat -c %s "${img}")
+  chown --reference="${img}" "${tmp_img}"
+  chmod --reference="${img}" "${tmp_img}"
+  mv -f "${tmp_img}" "${img}"
+  done_ok=1
+  echo "Tightened from $((before / 1000000)) MB to $(($(stat -c %s "${img}") / 1000000)) MB, unused space wiped."
+)
+
 # --- PHASE 1: Prepare Input File ---
 WORK_FILE=""
 echo "--- Checking input file type ---"
@@ -220,5 +294,10 @@ echo "--- Shrinking image ---"
 # ours it would defeat a size limit, and ours would then cut the partition back
 # to that limit underneath a filesystem already grown past it.
 sudo pishrink.sh -s "${WORK_FILE}"
+
+# --- PHASE 4: Tighten to the real contents and wipe what PiShrink missed ---
+echo "--- Tightening image ---"
+# Called bare on purpose: inside an `if` or `||`, bash ignores the function's set -e
+tighten_image "${WORK_FILE}"
 
 echo "Image is now prepared and ready to be compressed."
