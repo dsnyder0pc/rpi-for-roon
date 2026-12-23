@@ -54,6 +54,7 @@ fi
 tighten_image() (
   set -e
   img="$1"
+  table="$2"
   tmp_fs="${img}.tighten-fs"
   tmp_img="${img}.tighten-img"
   done_ok=""
@@ -61,7 +62,7 @@ tighten_image() (
   finish() {
     rm -f "${tmp_fs}" "${tmp_img}"
     if [ -z "${done_ok}" ]; then
-      echo "Tightening failed. ${img} is still as PiShrink left it: do not share it." >&2
+      echo "Tightening failed. ${img} is as it was before this step: do not share it." >&2
     fi
   }
   trap finish EXIT
@@ -76,6 +77,12 @@ tighten_image() (
 
   # Exit status 1 means "errors corrected", which is fine here
   e2fsck -fy "${tmp_fs}" > /dev/null 2>&1 || [ $? -eq 1 ]
+
+  # PiShrink has not been here. Shrinking to resize2fs's estimate first drops the
+  # inode tables of the removed block groups, so the count below is a true one.
+  if [ "${table}" = "gpt" ]; then
+    resize2fs -M "${tmp_fs}" > /dev/null 2>&1
+  fi
 
   info=$(dumpe2fs -h "${tmp_fs}" 2> /dev/null)
   blocks=$(awk -F: '/^Block count/ {print $2 + 0}' <<< "${info}")
@@ -98,8 +105,28 @@ tighten_image() (
   sectors=$((want * bsize / 512))
   dd if="${img}" of="${tmp_img}" bs=4M iflag=count_bytes count=$((start * 512)) status=none
   dd if="${tmp_fs}" of="${tmp_img}" bs=4M oflag=seek_bytes seek=$((start * 512)) conv=sparse,notrunc status=none
-  truncate -s $(((start + sectors) * 512)) "${tmp_img}"
-  echo "${start},${sectors}" | sfdisk -q --no-reread --no-tell-kernel -N 2 "${tmp_img}"
+  if [ "${table}" = "gpt" ]; then
+    # Leave 1 MiB for the backup table, then write the old table back with only the
+    # size of partition 2 changed. Everything else must survive, above all the
+    # PARTUUID: the boot loader finds the root filesystem by it.
+    truncate -s $(((start + sectors + 2048) * 512)) "${tmp_img}"
+    # Clear the copied table first (not the boot code in bytes 0-439). It records
+    # the old disk size, and sfdisk would warn about the mismatch.
+    dd if=/dev/zero of="${tmp_img}" bs=1 seek=440 count=$((34 * 512 - 440)) conv=notrunc status=none
+    sfdisk -d "${img}" 2> /dev/null |
+      sed -E -e '/^(last-lba|device):/d' -e "s/(start= *${start}, size= *)[0-9]+/\\1${sectors}/" |
+      sfdisk -q --no-reread --no-tell-kernel "${tmp_img}"
+    sfdisk -q --verify "${tmp_img}" > /dev/null
+    for n in 1 2; do
+      if [ "$(sfdisk --part-uuid "${tmp_img}" "${n}")" != "$(sfdisk --part-uuid "${img}" "${n}" 2> /dev/null)" ]; then
+        echo "The PARTUUID of partition ${n} changed." >&2
+        exit 1
+      fi
+    done
+  else
+    truncate -s $(((start + sectors) * 512)) "${tmp_img}"
+    echo "${start},${sectors}" | sfdisk -q --no-reread --no-tell-kernel -N 2 "${tmp_img}"
+  fi
 
   # Not anchored to the line start: in a raw image the file follows binary data.
   # tr, because grep holds a whole line in memory and a run of zeros is one line.
@@ -149,6 +176,10 @@ esac
 
 echo "Working on: ${WORK_FILE}"
 
+# Raspberry Pi images have an MBR partition table ("dos"), Intel images a GPT
+PART_TABLE=$(sfdisk -d "${WORK_FILE}" 2> /dev/null | awk '/^label:/ {print $2}')
+echo "Partition table: ${PART_TABLE}"
+
 # --- PHASE 2: Modify the image inside a self-contained subshell ---
 (
   MOUNT_POINT="/mnt/image_root"
@@ -176,10 +207,33 @@ echo "Working on: ${WORK_FILE}"
   # Inject the self-expanding service for Arch Linux
   echo "Installing one-shot resize service..."
 
-  # Note: Variable expansion happens here before writing the file.
-  # If TARGET_SECTOR is empty, fdisk gets a blank line (default).
-  # If TARGET_SECTOR is set, fdisk gets the number.
-  sudo tee "${MOUNT_POINT}/usr/local/sbin/resize-fs-once.sh" > /dev/null <<EOF
+  if [ "${PART_TABLE}" = "gpt" ]; then
+    # An Intel image boots with root=PARTUUID=..., and fdisk's delete-and-recreate
+    # would give the partition a new one. sfdisk -N only changes the size. The
+    # backup table must first move from the end of the image to the end of the disk.
+    sudo tee "${MOUNT_POINT}/usr/local/sbin/resize-fs-once.sh" > /dev/null <<EOF
+#!/bin/bash
+ROOT_PART=\$(findmnt -n -o SOURCE / | cut -d'[' -f1)
+ROOT_DISK_PATH="/dev/\$(lsblk -no PKNAME "\${ROOT_PART}")"
+SIZE_LIMIT="${TARGET_SECTOR}"
+
+sfdisk --no-reread --no-tell-kernel --relocate gpt-bak-std "\${ROOT_DISK_PATH}"
+SIZE="+"
+if [ -n "\${SIZE_LIMIT}" ] && [ "\$(blockdev --getsz "\${ROOT_DISK_PATH}")" -gt "\$((SIZE_LIMIT + 2048))" ]; then
+  SIZE=\$((SIZE_LIMIT - \$(cat "/sys/class/block/\$(basename "\${ROOT_PART}")/start")))
+fi
+echo ", \${SIZE}" | sfdisk --no-reread --no-tell-kernel -N 2 "\${ROOT_DISK_PATH}"
+partx -u "\${ROOT_DISK_PATH}"
+resize2fs "\${ROOT_PART}"
+systemctl disable resize-fs-once.service
+rm /etc/systemd/system/resize-fs-once.service
+rm /usr/local/sbin/resize-fs-once.sh
+EOF
+  else
+    # Note: Variable expansion happens here before writing the file.
+    # If TARGET_SECTOR is empty, fdisk gets a blank line (default).
+    # If TARGET_SECTOR is set, fdisk gets the number.
+    sudo tee "${MOUNT_POINT}/usr/local/sbin/resize-fs-once.sh" > /dev/null <<EOF
 #!/bin/bash
 ROOT_PART=\$(findmnt -n -o SOURCE / | cut -d'[' -f1)
 ROOT_DISK=\$(lsblk -no PKNAME "\${ROOT_PART}" 2>/dev/null || true)
@@ -207,6 +261,7 @@ rm /etc/systemd/system/resize-fs-once.service
 rm /usr/local/sbin/resize-fs-once.sh
 rm -f /etc/rc.local
 EOF
+  fi
 
   # Create the service file
   sudo tee "${MOUNT_POINT}/etc/systemd/system/resize-fs-once.service" > /dev/null <<'EOF'
@@ -296,11 +351,22 @@ echo "--- Shrinking image ---"
 # expander, a systemd unit since v26.12.18, always fills the card. Run ahead of
 # ours it would defeat a size limit, and ours would then cut the partition back
 # to that limit underneath a filesystem already grown past it.
-sudo pishrink.sh -s "${WORK_FILE}"
+#
+# Not for a GPT image: PiShrink deletes and recreates the root partition, which
+# changes its PARTUUID and leaves the image unbootable. Phase 4 does it all.
+if [ "${PART_TABLE}" != "gpt" ]; then
+  sudo pishrink.sh -s "${WORK_FILE}"
+fi
 
 # --- PHASE 4: Tighten to the real contents and wipe what PiShrink missed ---
 echo "--- Tightening image ---"
 # Called bare on purpose: inside an `if` or `||`, bash ignores the function's set -e
-tighten_image "${WORK_FILE}"
+tighten_image "${WORK_FILE}" "${PART_TABLE}"
+
+# A limit below the contents would make first boot cut the partition short
+if [ -n "${TARGET_SECTOR}" ] && [ "$(stat -c %s "${WORK_FILE}")" -gt $((TARGET_SECTOR * 512)) ]; then
+  echo "Error: the contents do not fit in ${SIZE_LIMIT_GB} GiB. Do not use this image: start again with a larger limit." >&2
+  exit 1
+fi
 
 echo "Image is now prepared and ready to be compressed."
