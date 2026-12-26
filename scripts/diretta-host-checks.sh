@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Diretta Host QA Check Script v1.28.0
+# Diretta Host QA Check Script v1.29.0
 # (Step-granular fixes for stale files + re-run summary for everything else)
 #
 
@@ -498,6 +498,25 @@ check "nftables MASQUERADE rule exists (wlp*)" "grep -q 'oifname \"wlp\*\" masqu
 check "Old 'iptables' service is disabled" "! systemctl is-enabled iptables.service 2>/dev/null"
 check "Old 'iptables' rule file is removed" "! [ -f /etc/iptables/iptables.rules ] 2>/dev/null"
 check "USB Ethernet udev rule exists" "[ -f /etc/udev/rules.d/99-ax88179a.rules ]"
+check "'uplink-link-check' script is up-to-date" "check_hash /usr/local/bin/uplink-link-check https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/uplink-link-check" \
+        "curl -LO https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/uplink-link-check
+sudo install -m 0755 uplink-link-check /usr/local/bin/
+rm uplink-link-check"
+check "'uplink-link-check' service is enabled" "systemctl is-enabled uplink-link-check.service" \
+        "cat <<'EOT' | sudo tee /etc/systemd/system/uplink-link-check.service
+[Unit]
+Description=Restart USB Ethernet negotiation if the uplink has no link
+After=systemd-networkd.service
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/uplink-link-check
+
+[Install]
+WantedBy=multi-user.target
+EOT
+sudo systemctl daemon-reload
+sudo systemctl enable uplink-link-check.service"
 check "MOTD update script is up-to-date" "check_hash /opt/scripts/update/update_motd.sh https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/update_motd.sh" \
         "[ -f /opt/scripts/update/update_motd.sh.dist ] || sudo mv /opt/scripts/update/update_motd.sh /opt/scripts/update/update_motd.sh.dist
 curl -LO https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/update_motd.sh

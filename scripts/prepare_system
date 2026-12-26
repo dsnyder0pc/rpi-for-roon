@@ -190,7 +190,7 @@ echo "------------------------------------------------"
 
 # Step 7: Truncate specific log files under /var/log
 echo "🧹 Truncating log files under /var/log..."
-for logfile in btmp wtmp argononed.log; do
+for logfile in btmp wtmp argononed.log uplink-link-check.log; do
     logpath="/var/log/$logfile"
     if [ -f "$logpath" ]; then
         truncate -s 0 "$logpath"

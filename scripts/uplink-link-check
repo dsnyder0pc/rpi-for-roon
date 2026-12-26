@@ -1,0 +1,53 @@
+#!/bin/bash
+#
+# Uplink Link Check v1.0.0
+#
+# The Diretta Host's USB Ethernet adapter sometimes gets stuck without a link
+# at boot, which leaves the Host off the network until someone replugs the LAN
+# cable. Measured 2026-12-26 on two RPi4 Hosts: 5 of 27 boots. Restarting link
+# negotiation clears it. Silent on a healthy boot, and on a Host with no USB
+# Ethernet adapter (Wi-Fi).
+
+# Interventions also go here, because the journal does not survive a reboot.
+# Timestamps can be wrong: the clock is not set until the network is up.
+LOG=/var/log/uplink-link-check.log
+
+note() {
+    echo "$1"
+    echo "$(date '+%F %T') boot=$(cut -c1-8 /proc/sys/kernel/random/boot_id) $1" >> "$LOG"
+}
+
+find_uplink() {
+    local p
+    for p in /sys/class/net/en[pu]*; do
+        [ -e "$p" ] && { basename "$p"; return 0; }
+    done
+    return 1
+}
+
+# Wait up to $1 seconds for a link
+wait_link() {
+    local i
+    for ((i = 0; i < $1; i++)); do
+        [ "$(cat "/sys/class/net/$IFACE/carrier" 2>/dev/null)" = 1 ] && return 0
+        sleep 1
+    done
+    return 1
+}
+
+for ((n = 0; n < 30; n++)); do
+    IFACE=$(find_uplink) && break
+    sleep 1
+done
+[ -n "$IFACE" ] || exit 0
+
+# A healthy link is up 2 to 6 seconds after the interface appears
+wait_link 12 && exit 0
+
+for try in 1 2 3 4 5; do
+    note "$IFACE has no link, restarting negotiation (try $try)"
+    /usr/bin/ethtool -r "$IFACE"
+    wait_link 10 && { note "$IFACE link restored (try $try)"; exit 0; }
+done
+note "$IFACE still has no link, check the cable and switch"
+exit 0

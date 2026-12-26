@@ -502,6 +502,27 @@ Si vous venez de terminer la mise à jour de votre Target Diretta, cliquez [ici]
     sudo udevadm control --reload-rules
     ```
 
+    Il arrive aussi que l'adaptateur reste bloqué sans liaison au démarrage du Host, ce qui laisse le Host hors du réseau jusqu'à ce que le câble LAN soit rebranché. Ce service vérifie la liaison après chaque démarrage et la relance si nécessaire. Il ne fait rien lorsque la liaison fonctionne :
+    ```bash
+    curl -LO https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/uplink-link-check
+    sudo install -m 0755 uplink-link-check /usr/local/bin/
+    rm uplink-link-check
+    cat <<'EOT' | sudo tee /etc/systemd/system/uplink-link-check.service
+    [Unit]
+    Description=Restart USB Ethernet negotiation if the uplink has no link
+    After=systemd-networkd.service
+
+    [Service]
+    Type=exec
+    ExecStart=/usr/local/bin/uplink-link-check
+
+    [Install]
+    WantedBy=multi-user.target
+    EOT
+    sudo systemctl daemon-reload
+    sudo systemctl enable uplink-link-check.service
+    ```
+
 5.  **Corriger le script `update_motd.sh`**
 
     Le script qui met à jour la bannière de connexion (`/etc/motd`) ne gère pas correctement le cas de deux interfaces réseau. Cela évite que l'écran de connexion ne soit encombré d'informations d'adresse IP incorrectes après les redémarrages. Le nouveau script ci-dessous résout ce problème.

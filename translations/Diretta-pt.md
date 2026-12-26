@@ -502,6 +502,27 @@ Se você acabou de atualizar o seu Diretta Target, clique [aqui](https://github.
     sudo udevadm control --reload-rules
     ```
 
+    Ocasionalmente, o adaptador também fica travado sem link quando o Host inicializa, o que deixa o Host fora da rede até que o cabo LAN seja reconectado. Este serviço verifica o link após cada inicialização e o reinicia se necessário. Ele não faz nada quando o link está funcionando:
+    ```bash
+    curl -LO https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/uplink-link-check
+    sudo install -m 0755 uplink-link-check /usr/local/bin/
+    rm uplink-link-check
+    cat <<'EOT' | sudo tee /etc/systemd/system/uplink-link-check.service
+    [Unit]
+    Description=Restart USB Ethernet negotiation if the uplink has no link
+    After=systemd-networkd.service
+
+    [Service]
+    Type=exec
+    ExecStart=/usr/local/bin/uplink-link-check
+
+    [Install]
+    WantedBy=multi-user.target
+    EOT
+    sudo systemctl daemon-reload
+    sudo systemctl enable uplink-link-check.service
+    ```
+
 5.  **Corrigir o script update_motd.sh**
 
     O script que atualiza o banner de login (`/etc/motd`) não lida corretamente com o caso de duas interfaces de rede. Isso evita que a tela de login fique desorganizada com informações de endereço IP incorretas após as reinicializações. O novo script abaixo resolve esse problema.

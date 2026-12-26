@@ -502,6 +502,27 @@ Se avete appena terminato l'aggiornamento del vostro Diretta Target, fate clic [
     sudo udevadm control --reload-rules
     ```
 
+    A volte l'adattatore resta anche bloccato senza collegamento all'avvio dell'Host, che rimane quindi fuori dalla rete finché il cavo LAN non viene ricollegato. Questo servizio controlla il collegamento dopo ogni avvio e lo riavvia se necessario. Non fa nulla quando il collegamento funziona:
+    ```bash
+    curl -LO https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/uplink-link-check
+    sudo install -m 0755 uplink-link-check /usr/local/bin/
+    rm uplink-link-check
+    cat <<'EOT' | sudo tee /etc/systemd/system/uplink-link-check.service
+    [Unit]
+    Description=Restart USB Ethernet negotiation if the uplink has no link
+    After=systemd-networkd.service
+
+    [Service]
+    Type=exec
+    ExecStart=/usr/local/bin/uplink-link-check
+
+    [Install]
+    WantedBy=multi-user.target
+    EOT
+    sudo systemctl daemon-reload
+    sudo systemctl enable uplink-link-check.service
+    ```
+
 5.  **Correggere lo script `update_motd.sh`**
 
     Lo script che aggiorna il banner di login (`/etc/motd`) non gestisce correttamente il caso di due interfacce di rete. Questo evita che la schermata di login si riempia di informazioni errate sull'indirizzo IP dopo i riavvii. Il nuovo script qui sotto risolve questo problema.

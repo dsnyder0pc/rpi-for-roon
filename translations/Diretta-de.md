@@ -502,6 +502,27 @@ Wenn Sie die Aktualisierung Ihres Diretta-Targets gerade abgeschlossen haben, kl
     sudo udevadm control --reload-rules
     ```
 
+    Gelegentlich bleibt der Adapter beim Booten des Hosts auch ohne Verbindung hängen, sodass der Host nicht im Netzwerk erreichbar ist, bis das LAN-Kabel neu eingesteckt wird. Dieser Dienst prüft die Verbindung nach jedem Booten und startet sie bei Bedarf neu. Bei einer funktionierenden Verbindung tut er nichts:
+    ```bash
+    curl -LO https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/uplink-link-check
+    sudo install -m 0755 uplink-link-check /usr/local/bin/
+    rm uplink-link-check
+    cat <<'EOT' | sudo tee /etc/systemd/system/uplink-link-check.service
+    [Unit]
+    Description=Restart USB Ethernet negotiation if the uplink has no link
+    After=systemd-networkd.service
+
+    [Service]
+    Type=exec
+    ExecStart=/usr/local/bin/uplink-link-check
+
+    [Install]
+    WantedBy=multi-user.target
+    EOT
+    sudo systemctl daemon-reload
+    sudo systemctl enable uplink-link-check.service
+    ```
+
 5.  **Das `update_motd.sh`-Skript reparieren**
 
     Das Skript, das das Login-Banner (`/etc/motd`) aktualisiert, kommt mit zwei Netzwerkschnittstellen nicht richtig zurecht. Dies verhindert, dass der Login-Bildschirm nach dem Neustart mit falschen IP-Adressen überflutet wird. Das folgende neue Skript behebt dieses Problem.

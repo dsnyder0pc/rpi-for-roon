@@ -502,6 +502,27 @@ Diretta Targetのアップデートを終えたばかりの場合は、[こち�
     sudo udevadm control --reload-rules
     ```
 
+    また、Hostの起動時にアダプターがリンクを確立できないまま止まることがあり、その場合はLANケーブルを挿し直すまでHostがネットワークに接続されません。このサービスは起動のたびにリンクを確認し、必要に応じてリンクを再確立します。リンクが正常な場合は何もしません：
+    ```bash
+    curl -LO https://raw.githubusercontent.com/dsnyder0pc/rpi-for-roon/refs/heads/main/scripts/uplink-link-check
+    sudo install -m 0755 uplink-link-check /usr/local/bin/
+    rm uplink-link-check
+    cat <<'EOT' | sudo tee /etc/systemd/system/uplink-link-check.service
+    [Unit]
+    Description=Restart USB Ethernet negotiation if the uplink has no link
+    After=systemd-networkd.service
+
+    [Service]
+    Type=exec
+    ExecStart=/usr/local/bin/uplink-link-check
+
+    [Install]
+    WantedBy=multi-user.target
+    EOT
+    sudo systemctl daemon-reload
+    sudo systemctl enable uplink-link-check.service
+    ```
+
 5.  **`update_motd.sh`スクリプトの修正**
 
     ログインバナー（`/etc/motd`）を更新するスクリプトが、2つのネットワークインターフェースが存在する場合を正しく処理できません。この不具合により、再起動後に誤ったIPアドレス情報でログイン画面が乱雑になるのを防止します。以下の新しいスクリプトでこの問題を解決します。
