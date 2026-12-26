@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Diretta Host QA Check Script v1.29.0
+# Diretta Host QA Check Script v1.30.0
 # (Step-granular fixes for stale files + re-run summary for everything else)
 #
 
@@ -204,7 +204,16 @@ run_appendix2_checks() {
         "cd ~/roon-ir-remote && git pull
 sudo systemctl restart roon-ir-remote.service"
     check "Roon IR config 'app_info.json' exists" "[ -f /home/audiolinux/roon-ir-remote/app_info.json ]"
-    check "'roon-ir-remote' service is enabled" "systemctl is-enabled roon-ir-remote.service"
+
+    # Without a receiver the unit skips itself, so a Host where someone has
+    # disabled it is just as correct as one where it is still enabled.
+    local ir_receiver=
+    grep -iqE "flirc|gpio_ir_recv" /proc/bus/input/devices 2>/dev/null && ir_receiver=1
+    if [ -n "$ir_receiver" ]; then
+        check "'roon-ir-remote' service is enabled" "systemctl is-enabled roon-ir-remote.service"
+    else
+        echo -e "  ${C_YELLOW}* Skipping enabled check: Flirc or Argon IR receiver not detected.${C_RESET}"
+    fi
 
     # The unit follows roonbridge.service: skipped when Roon Bridge was never
     # installed, skipped when it is installed but stopped, and stopped and
@@ -232,7 +241,7 @@ sudo systemctl restart roon-ir-remote.service"
     # runs HQPlayer NAA, UPnP or another non-Roon protocol.
     if ! [ -f /opt/RoonBridge/VERSION ]; then
         echo -e "  ${C_YELLOW}* Skipping active check: Roon Bridge is not installed.${C_RESET}"
-    elif grep -iqE "flirc|gpio_ir_recv" /proc/bus/input/devices 2>/dev/null; then
+    elif [ -n "$ir_receiver" ]; then
         check "'roon-ir-remote' service is active" "systemctl is-active roon-ir-remote.service"
     else
         echo -e "  ${C_YELLOW}* Skipping active check: Flirc or Argon IR receiver not detected.${C_RESET}"
