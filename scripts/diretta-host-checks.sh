@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Diretta Host QA Check Script v1.27.0
+# Diretta Host QA Check Script v1.28.0
 # (Step-granular fixes for stale files + re-run summary for everything else)
 #
 
@@ -217,6 +217,13 @@ sudo systemctl restart roon-ir-remote.service"
     check "IR unit starts after Roon Bridge" "grep -q '^After=.*roonbridge.service' $ir_unit"
     check "IR unit skips itself when Roon Bridge is stopped" \
         "grep -q '^ExecCondition=.*is-active --quiet roonbridge.service' $ir_unit"
+    # Without this the drop-in below starts the remote on a Host with no IR
+    # receiver, even when it is disabled, and it crash-loops every 6 seconds.
+    check "IR unit skips itself without an IR receiver" \
+        "grep -q '^ExecCondition=.*gpio_ir_recv.*/proc/bus/input/devices' $ir_unit" \
+        "sudo sed -i -e '/^ExecCondition=.*gpio_ir_recv/d' -e '/^ExecStart=/i ExecCondition=/usr/bin/grep -qE \"flirc Keyboard|gpio_ir_recv\" /proc/bus/input/devices' $ir_unit
+sudo systemctl daemon-reload
+sudo systemctl restart roon-ir-remote.service"
     check "Roon Bridge drop-in pulls in the IR remote" \
         "grep -q '^Wants=roon-ir-remote.service' /etc/systemd/system/roonbridge.service.d/10-roon-ir-remote.conf"
 

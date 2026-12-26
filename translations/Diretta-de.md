@@ -1690,6 +1690,8 @@ Group=${LOGNAME}
 WorkingDirectory=/home/${LOGNAME}/roon-ir-remote
 # Überspringt den Start (ohne Fehler), wenn Roon Bridge installiert ist, aber nicht läuft.
 ExecCondition=/usr/bin/systemctl is-active --quiet roonbridge.service
+# Überspringt den Start (ohne Fehler), wenn kein Flirc- oder Argon-IR-Empfänger erkannt wird.
+ExecCondition=/usr/bin/grep -qE "flirc Keyboard|gpio_ir_recv" /proc/bus/input/devices
 ExecStart=/home/${LOGNAME}/.pyenv/versions/roon-ir-remote/bin/python /home/${LOGNAME}/roon-ir-remote/roon_remote.py
 Restart=on-failure
 RestartSec=5
