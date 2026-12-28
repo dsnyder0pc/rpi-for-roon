@@ -105,11 +105,11 @@ case "$IMAGE_FILE" in
     *.bz2)
         bunzip2 -c "$IMAGE_FILE" | ${DD_CMD}
         ;;
-    *.img)
+    *.img|*.iso)
         ${DD_CMD} < "$IMAGE_FILE"
         ;;
     *)
-        red_text "Error: Unrecognized image file extension. Supported extensions are .img, .xz, .gz, .bz2"
+        red_text "Error: Unrecognized image file extension. Supported extensions are .img, .iso, .xz, .gz, .bz2"
         exit 1
         ;;
 esac
