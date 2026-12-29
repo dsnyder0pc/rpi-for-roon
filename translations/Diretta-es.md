@@ -1126,9 +1126,10 @@ Esta configuración permite al Diretta Host recibir flujos de red UPnP estándar
 6. Regrese al **Menú principal**, seleccione el **Menú de audio** e ingrese a **SHOW audio service**.
 7. Confirme que tanto **mpd** como **upmpdcli** estén activos. Si falta algún servicio en el grupo habilitado, seleccione **MPD enable/disable** o **UPMPDCLI enable/disable** respectivamente para activarlos.
 8. Salga del sistema de menús para regresar a la shell del terminal.
-9. Si ya ha completado el [Apéndice 6](#19-apéndice-6-ajuste-de-rendimiento-en-tiempo-real-opcional), habilitar estos servicios puede volver a activar el temporizador heredado `rtapp`. Desactívelo de nuevo:
+9. Si ya ha completado el [Apéndice 6](#19-apéndice-6-ajuste-de-rendimiento-en-tiempo-real-opcional), habilitar estos servicios puede volver a activar el temporizador heredado `rtapp`. Desactívelo de nuevo y después reinicie el Host, porque desactivar el temporizador no deshace las prioridades que ya ha cambiado:
    ```bash
    sudo systemctl disable --now rtapp.timer
+   sudo sync && sudo reboot
    ```
 
 ### Paso 2: Configurar la salida de audio de MPD
@@ -2717,7 +2718,7 @@ sudo systemctl stop rtapp.timer
 sudo systemctl disable rtapp.timer
 ```
 
-> **Advertencia:** Vuelva a comprobarlo cada vez que habilite un servicio de audio. Habilitar cualquier servicio desde el menú de AudioLinux, como Roon Bridge, MPD, UPMPDCLI o Squeezelite, puede volver a activar este temporizador. El temporizador puede elevar los hilos de audio de Diretta por encima de la prioridad del puerto de red, y sospechamos que esto puede congelar el Host durante la reproducción: la música se detiene y los nuevos inicios de sesión SSH se quedan bloqueados. Para comprobarlo, ejecute `systemctl is-enabled rtapp.timer`. Si la respuesta no es `disabled`, repita los dos comandos anteriores.
+> **Advertencia:** Vuelva a comprobarlo cada vez que habilite un servicio de audio. Habilitar cualquier servicio desde el menú de AudioLinux, como Roon Bridge, MPD, UPMPDCLI o Squeezelite, puede volver a activar este temporizador. El temporizador puede elevar los hilos de audio de Diretta por encima de la prioridad del puerto de red, y sospechamos que esto puede congelar el Host durante la reproducción: la música se detiene y los nuevos inicios de sesión SSH se quedan bloqueados. Para comprobarlo, ejecute `systemctl is-enabled rtapp.timer`. Si la respuesta no es `disabled`, repita los dos comandos anteriores y después reinicie el Host. Desactivar el temporizador no deshace las prioridades que ya ha cambiado.
 
 #### **Paso 6.6: Reiniciar para aplicar los cambios.**
 ```bash

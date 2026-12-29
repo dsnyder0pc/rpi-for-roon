@@ -1126,9 +1126,10 @@ Cette configuration permet au Host Diretta de recevoir des flux réseau UPnP sta
 6. Revenez au **menu principal**, sélectionnez le menu **Audio**, puis saisissez **SHOW audio service**.
 7. Confirmez que **mpd** et **upmpdcli** sont tous deux actifs. Si l'un des services est manquant dans le groupe activé, sélectionnez respectivement **MPD enable/disable** ou **UPMPDCLI enable/disable** pour l'activer.
 8. Quittez le système de menus pour revenir au shell du terminal.
-9. Si vous avez déjà terminé l'[Annexe 6](#19-annexe-6--optimisation-optionnelle-des-performances-en-temps-réel), l'activation de ces services peut réactiver l'ancien minuteur `rtapp`. Désactivez-le à nouveau :
+9. Si vous avez déjà terminé l'[Annexe 6](#19-annexe-6--optimisation-optionnelle-des-performances-en-temps-réel), l'activation de ces services peut réactiver l'ancien minuteur `rtapp`. Désactivez-le à nouveau, puis redémarrez le Host, car la désactivation du minuteur n'annule pas les priorités qu'il a déjà modifiées :
    ```bash
    sudo systemctl disable --now rtapp.timer
+   sudo sync && sudo reboot
    ```
 
 ### Étape 2 : Configurer la sortie audio de MPD
@@ -2717,7 +2718,7 @@ sudo systemctl stop rtapp.timer
 sudo systemctl disable rtapp.timer
 ```
 
-> **Avertissement :** Vérifiez ce point à nouveau chaque fois que vous activez un service audio. L'activation de n'importe quel service depuis le menu AudioLinux, comme Roon Bridge, MPD, UPMPDCLI ou Squeezelite, peut réactiver ce minuteur. Celui-ci peut élever les threads audio de Diretta au-dessus de la priorité du port réseau, et nous soupçonnons que cela peut figer le Host pendant la lecture : la musique s'arrête et les nouvelles connexions SSH restent bloquées. Pour vérifier, exécutez `systemctl is-enabled rtapp.timer`. Si la réponse n'est pas `disabled`, répétez les deux commandes ci-dessus.
+> **Avertissement :** Vérifiez ce point à nouveau chaque fois que vous activez un service audio. L'activation de n'importe quel service depuis le menu AudioLinux, comme Roon Bridge, MPD, UPMPDCLI ou Squeezelite, peut réactiver ce minuteur. Celui-ci peut élever les threads audio de Diretta au-dessus de la priorité du port réseau, et nous soupçonnons que cela peut figer le Host pendant la lecture : la musique s'arrête et les nouvelles connexions SSH restent bloquées. Pour vérifier, exécutez `systemctl is-enabled rtapp.timer`. Si la réponse n'est pas `disabled`, répétez les deux commandes ci-dessus, puis redémarrez le Host. La désactivation du minuteur n'annule pas les priorités qu'il a déjà modifiées.
 
 #### **Étape 6.6 : Redémarrer pour appliquer les modifications.**
 ```bash

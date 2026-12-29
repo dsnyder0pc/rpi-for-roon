@@ -1126,9 +1126,10 @@ This configuration permits the Diretta Host to receive standard UPnP network str
 6. Exit back to the **Main menu**, select the **Audio menu**, and enter **SHOW audio service**.
 7. Confirm that both **mpd** and **upmpdcli** are active. If either service is missing from the enabled group, select **MPD enable/disable** or **UPMPDCLI enable/disable** respectively to activate them.
 8. Exit the menu system to return to the terminal shell.
-9. If you have already completed [Appendix 6](#19-appendix-6-optional-realtime-performance-tuning), enabling these services can turn the legacy `rtapp` timer back on. Turn it off again:
+9. If you have already completed [Appendix 6](#19-appendix-6-optional-realtime-performance-tuning), enabling these services can turn the legacy `rtapp` timer back on. Turn it off again, then reboot the Host, because turning the timer off doesn't undo the priorities it has already changed:
    ```bash
    sudo systemctl disable --now rtapp.timer
+   sudo sync && sudo reboot
    ```
 
 ### Step 2: Configure MPD Audio Output
@@ -2717,7 +2718,7 @@ sudo systemctl stop rtapp.timer
 sudo systemctl disable rtapp.timer
 ```
 
-> **Warning:** Check this again whenever you enable an audio service. Enabling any service from the AudioLinux menu, such as Roon Bridge, MPD, UPMPDCLI or Squeezelite, can turn this timer back on. The timer can raise Diretta's audio threads above the network port's priority, and we suspect this can freeze the Host during playback: the music stops and new SSH logins hang. To check, run `systemctl is-enabled rtapp.timer`. If the answer isn't `disabled`, repeat the two commands above.
+> **Warning:** Check this again whenever you enable an audio service. Enabling any service from the AudioLinux menu, such as Roon Bridge, MPD, UPMPDCLI or Squeezelite, can turn this timer back on. The timer can raise Diretta's audio threads above the network port's priority, and we suspect this can freeze the Host during playback: the music stops and new SSH logins hang. To check, run `systemctl is-enabled rtapp.timer`. If the answer isn't `disabled`, repeat the two commands above, then reboot the Host. Turning the timer off doesn't undo the priorities it has already changed.
 
 #### **Step 6.6: Reboot to pick up the changes.**
 ```bash
