@@ -1126,6 +1126,10 @@ sudo sync && sudo reboot
 6. **Main メニュー**に戻り、**Audio メニュー**を選択して、**SHOW audio service** に入ります。
 7. **mpd** と **upmpdcli** の両方がアクティブであることを確認します。有効なグループにいずれかのサービスがない場合は、それぞれ **MPD enable/disable** または **UPMPDCLI enable/disable** を選択して有効にします。
 8. メニューシステムを終了してターミナルシェルに戻ります。
+9. すでに[付録 6](#19-付録-6オプションのリアルタイムパフォーマンスチューニング)を完了している場合、これらのサービスを有効にすると、従来の`rtapp`タイマーが再び有効になることがあります。もう一度無効にしてください：
+   ```bash
+   sudo systemctl disable --now rtapp.timer
+   ```
 
 ### ステップ 2: MPD オーディオ出力の設定
 
@@ -2712,6 +2716,8 @@ Hostにおける目標は、高いリアルタイム優先度を使用するの�
 sudo systemctl stop rtapp.timer
 sudo systemctl disable rtapp.timer
 ```
+
+> **警告：** オーディオサービスを有効にするたびに、この設定を再確認してください。Roon Bridge、MPD、UPMPDCLI、Squeezeliteなど、AudioLinuxのメニューからいずれかのサービスを有効にすると、このタイマーが再び有効になることがあります。このタイマーは、Direttaのオーディオスレッドの優先度をネットワークポートより高くすることがあり、それが再生中にHostがフリーズする原因になると考えられます。その場合、音楽が止まり、新しいSSHログインも応答しなくなります。確認するには、`systemctl is-enabled rtapp.timer`を実行してください。結果が`disabled`でない場合は、上記の2つのコマンドをもう一度実行してください。
 
 #### **ステップ 6.6：再起動して変更を反映する**
 ```bash

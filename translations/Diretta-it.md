@@ -1126,6 +1126,10 @@ Questa configurazione consente al Diretta Host di ricevere flussi di rete UPnP s
 6. Tornare al **Menu principale**, selezionare il **Menu audio** e immettere **SHOW audio service**.
 7. Confermare che sia **mpd** che **upmpdcli** siano attivi. Se uno dei servizi manca dal gruppo abilitato, selezionare rispettivamente **MPD enable/disable** o **UPMPDCLI enable/disable** per attivarli.
 8. Uscire dal sistema di menu per tornare alla shell del terminale.
+9. Se avete già completato l'[Appendice 6](#19-appendice-6-ottimizzazione-delle-prestazioni-in-tempo-reale-opzionale), l'abilitazione di questi servizi può riattivare il timer legacy `rtapp`. Disattivatelo di nuovo:
+   ```bash
+   sudo systemctl disable --now rtapp.timer
+   ```
 
 ### Passaggio 2: Configurare l'uscita audio di MPD
 
@@ -2712,6 +2716,8 @@ Questo passaggio dedica due core CPU alla gestione dei thread del servizio Diret
 sudo systemctl stop rtapp.timer
 sudo systemctl disable rtapp.timer
 ```
+
+> **Avviso:** Ricontrollate ogni volta che abilitate un servizio audio. L'abilitazione di qualsiasi servizio dal menu di AudioLinux, come Roon Bridge, MPD, UPMPDCLI o Squeezelite, può riattivare questo timer. Il timer può portare i thread audio di Diretta al di sopra della priorità della porta di rete, e sospettiamo che questo possa bloccare l'Host durante la riproduzione: la musica si ferma e i nuovi accessi SSH restano in sospeso. Per controllare, eseguite `systemctl is-enabled rtapp.timer`. Se la risposta non è `disabled`, ripetete i due comandi precedenti.
 
 #### **Passaggio 6.6: Riavviare per applicare le modifiche.**
 ```bash

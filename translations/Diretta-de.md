@@ -1126,6 +1126,10 @@ Diese Konfiguration ermöglicht es dem Diretta-Host, Standard-UPnP-Netzwerk-Stre
 6. Kehren Sie zum **Hauptmenü** zurück, wählen Sie das **Audio-Menü** und rufen Sie **SHOW audio service** auf.
 7. Bestätigen Sie, dass sowohl **mpd** als auch **upmpdcli** aktiv sind. Wenn ein Dienst in der aktivierten Gruppe fehlt, wählen Sie **MPD enable/disable** bzw. **UPMPDCLI enable/disable**, um sie zu aktivieren.
 8. Verlassen Sie das Menüsystem, um zur Terminal-Shell zurückzukehren.
+9. Falls Sie [Anhang 6](#19-anhang-6-optionales-echtzeit-leistungstuning) bereits abgeschlossen haben, kann das Aktivieren dieser Dienste den veralteten `rtapp`-Timer wieder einschalten. Schalten Sie ihn wieder aus:
+   ```bash
+   sudo systemctl disable --now rtapp.timer
+   ```
 
 ### Schritt 2: MPD-Audioausgabe konfigurieren
 
@@ -2712,6 +2716,8 @@ Dieser Schritt reserviert zwei CPU-Kerne für die Verarbeitung der Diretta-Host-
 sudo systemctl stop rtapp.timer
 sudo systemctl disable rtapp.timer
 ```
+
+> **Warnung:** Prüfen Sie dies erneut, sobald Sie einen Audiodienst aktivieren. Das Aktivieren eines beliebigen Dienstes über das AudioLinux-Menü, etwa Roon Bridge, MPD, UPMPDCLI oder Squeezelite, kann diesen Timer wieder einschalten. Der Timer kann die Audio-Threads von Diretta über die Priorität des Netzwerkanschlusses anheben, und wir vermuten, dass dies den Host während der Wiedergabe einfrieren kann: Die Musik stoppt und neue SSH-Anmeldungen bleiben hängen. Führen Sie zur Prüfung `systemctl is-enabled rtapp.timer` aus. Lautet die Antwort nicht `disabled`, wiederholen Sie die beiden obigen Befehle.
 
 #### **Schritt 6.6: Neustart, um die Änderungen zu übernehmen.**
 ```bash
