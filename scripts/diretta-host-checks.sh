@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Diretta Host QA Check Script v1.30.0
+# Diretta Host QA Check Script v1.31.0
 # (Step-granular fixes for stale files + re-run summary for everything else)
 #
 
@@ -299,6 +299,19 @@ run_appendix6_checks() {
     check "'rtapp.timer' service is disabled" "! systemctl is-enabled rtapp.timer" \
         "sudo systemctl stop rtapp.timer
 sudo systemctl disable rtapp.timer"
+
+    # Disabling the timer does not undo what it already did. Enabling an audio
+    # service from the AudioLinux menu starts it, one run raises syncAlsa to
+    # FIFO 80, and the process keeps that until it restarts, so the check above
+    # can pass while Diretta still outranks end0's IRQ thread (FIFO 50, the
+    # kernel default). Seen on office 2026-12-29. Only checked where Critical
+    # Priority is meant to be off, as in Appendix 7.
+    if is_kernel_6_18_or_newer; then
+        check "Diretta's live priority is below the network port's (50)" \
+            "ps -eLo cls,rtprio,comm | awk '\$3 == \"syncAlsa\" {n++; if ((\$1 == \"FF\" || \$1 == \"RR\") && \$2 >= 50) bad=1} END {exit (bad || !n)}'" \
+            "sudo systemctl daemon-reload
+sudo systemctl restart diretta_alsa"
+    fi
 
     # Check Diretta Isolation
     DPID=$(systemctl show --property MainPID --value diretta_alsa.service 2>/dev/null)
