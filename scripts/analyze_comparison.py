@@ -2,7 +2,8 @@
 """
 Compare what arrives at a Diretta Host with what it sends to the Target.
 
-Reads the two CSV files written by capture_comparison.sh: the player's input
+Reads the two captures written by capture_comparison.sh (.pcap, or a .csv made
+from one earlier): the player's input
 from the LAN (RAAT or SlimProto) and the Diretta output. Prints a summary of
 each and draws them on one clock, so a burst arriving can be lined up with
 what the Host was sending at that same moment.
@@ -19,6 +20,7 @@ import numpy as np
 import pandas as pd
 
 from analyze_benchmark import group_into_cycles, split_audio_and_control
+from pcap_csv import ensure_csv
 
 COLOR_INPUT = '#f47230'
 COLOR_OUTPUT = '#257de0'
@@ -37,6 +39,7 @@ def load_csv(filename):
     """Loads one capture and adds a 't' column in seconds."""
     if not os.path.exists(filename):
         sys.exit(f"Error: File '{filename}' not found.")
+    filename = ensure_csv(filename)
     df = pd.read_csv(filename)
     df.columns = df.columns.str.strip().str.lower()
     # Subtract the whole second before anything else: a float cannot hold an
@@ -312,8 +315,8 @@ def main():
     """Parses arguments, prints the summary and writes the figure."""
     parser = argparse.ArgumentParser(
         description='Compare a player\'s network input with the Diretta output')
-    parser.add_argument('input_csv', help='CSV of the input (raat_input_* or slimproto_input_*)')
-    parser.add_argument('diretta_csv', help='CSV of the output (diretta_output_*)')
+    parser.add_argument('input_csv', help='Input capture (raat_input_* or slimproto_input_*)')
+    parser.add_argument('diretta_csv', help='Output capture (diretta_output_*)')
     parser.add_argument('-o', '--output', help='Image path (default: <input>_comparison.png)')
     parser.add_argument('--start', type=float, default=15.0,
                         help='Where the seconds-long view starts (default 15)')

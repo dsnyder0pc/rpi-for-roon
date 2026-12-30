@@ -45,7 +45,6 @@ CAPTURE_INTERFACE="end0"
 CAPTURE_DURATION=180          # 3 Minutes
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 OUTPUT_PCAP="diretta_bench_${TIMESTAMP}.pcap"
-OUTPUT_CSV="diretta_bench_${TIMESTAMP}.csv"
 # --- End Configuration ---
 
 until sudo id; do
@@ -53,19 +52,17 @@ until sudo id; do
 done
 
 # Verify dependencies (Audiolinux/Arch and Debian/Ubuntu support)
-for cmd in tcpdump tshark; do
-    if ! command -v "$cmd" &> /dev/null; then
-        echo "Installing $cmd..."
-        if command -v pacman &> /dev/null; then
-            sudo pacman -Sy --noconfirm --needed wireshark-cli tcpdump
-        elif command -v apt-get &> /dev/null; then
-            sudo apt-get update && sudo apt-get install -y tshark tcpdump
-        else
-            echo "Error: package manager not supported. Please install $cmd manually."
-            exit 1
-        fi
+if ! command -v tcpdump &> /dev/null; then
+    echo "Installing tcpdump..."
+    if command -v pacman &> /dev/null; then
+        sudo pacman -Sy --noconfirm --needed tcpdump
+    elif command -v apt-get &> /dev/null; then
+        sudo apt-get update && sudo apt-get install -y tcpdump
+    else
+        echo "Error: package manager not supported. Please install tcpdump manually."
+        exit 1
     fi
-done
+fi
 
 # Prefer nanosecond timestamps. At the default microsecond resolution the
 # inter-packet intervals quantize to whole microseconds, which floors the
@@ -97,25 +94,8 @@ echo "    Capture running (PID $PID). Waiting ${CAPTURE_DURATION}s..."
 wait "$PID"
 
 echo "✅ Capture complete: ${OUTPUT_PCAP}"
-echo "⚙️  Exporting data for Python analysis..."
 
-# Tshark export:
-# We extract specific fields to identify Audio vs. Noise
-# eth.type: To distinguish IPv4/IPv6/ARP/Diretta
-# ip.proto: To distinguish TCP/UDP/ICMP
-# occurrence=f: Emit only the first value per field. Without it, packets that
-#   repeat a field (an ICMP error quoting an inner IP header) export an escaped
-#   comma inside the field and break the CSV column count.
-# SC2086 Fix: Quoted input and output filenames
-tshark -r "${OUTPUT_PCAP}" \
-    -T fields \
-    -E header=y -E separator=, -E occurrence=f \
-    -e frame.time_relative \
-    -e frame.len \
-    -e eth.src \
-    -e eth.dst \
-    -e eth.type \
-    -e ip.proto \
-    > "${OUTPUT_CSV}"
-
-echo "✅ Analysis Data Ready: ${OUTPUT_CSV}"
+# Not converted here on purpose: tshark needs enough memory to interrupt the
+# music on a 1 GB Pi. The analysis script converts the file instead.
+echo "Copy it to your workstation (it needs tshark), then run:"
+echo "python3 scripts/analyze_benchmark.py ${OUTPUT_PCAP}"

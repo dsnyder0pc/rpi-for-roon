@@ -114,19 +114,17 @@ if ! sudo true; then
 fi
 
 # Verify dependencies (Audiolinux/Arch and Debian/Ubuntu support)
-for cmd in tcpdump tshark; do
-    if ! command -v "$cmd" &> /dev/null; then
-        echo "Installing $cmd..."
-        if command -v pacman &> /dev/null; then
-            sudo pacman -Sy --noconfirm --needed wireshark-cli tcpdump
-        elif command -v apt-get &> /dev/null; then
-            sudo apt-get update && sudo apt-get install -y tshark tcpdump
-        else
-            echo "Error: package manager not supported. Please install $cmd manually."
-            exit 1
-        fi
+if ! command -v tcpdump &> /dev/null; then
+    echo "Installing tcpdump..."
+    if command -v pacman &> /dev/null; then
+        sudo pacman -Sy --noconfirm --needed tcpdump
+    elif command -v apt-get &> /dev/null; then
+        sudo apt-get update && sudo apt-get install -y tcpdump
+    else
+        echo "Error: package manager not supported. Please install tcpdump manually."
+        exit 1
     fi
-done
+fi
 
 # -s 128: headers only. At 192 kHz a full capture writes 3 MB/s to the card.
 # -B 8192: 8 MB kernel buffer, so a burst is not dropped while tcpdump writes.
@@ -145,29 +143,12 @@ PID_DIRETTA=$!
 wait "${PID_INPUT}" "${PID_DIRETTA}"
 
 echo "✅ PCAP files saved. (Check above that 0 packets were dropped by kernel.)"
-echo "⚙️  Processing to CSV for analysis..."
 
 # Ensure files are readable by the current user
 sudo chmod 644 "${FILE_INPUT}.pcap" "${FILE_DIRETTA}.pcap"
 
-# Both exports carry the absolute time (frame.time_epoch). The two captures
-# start a few milliseconds apart, so relative times cannot be compared.
-# occurrence=f: one value per field, so no field can add a column.
-export_csv() {
-    local name="$1"
-    shift
-    nice tshark -r "${name}.pcap" -T fields \
-        -E header=y -E separator=, -E occurrence=f \
-        -e frame.time_epoch -e frame.time_relative -e frame.len "$@" \
-        > "${name}.csv"
-    echo "   -> ${name}.csv created."
-}
-
-export_csv "${FILE_INPUT}" -e ip.src -e tcp.srcport -e tcp.dstport \
-    -e tcp.seq -e tcp.len -e tcp.window_size \
-    -e tcp.analysis.retransmission -e tcp.analysis.zero_window
-export_csv "${FILE_DIRETTA}" -e eth.src -e eth.dst -e eth.type -e ip.proto
-
+# The files are not converted here on purpose. tshark needs enough memory to
+# starve the player on a 1 GB Host, which interrupts the music.
 echo "======================================================="
-echo "DONE. Copy both CSV files to your workstation, then run:"
-echo "python3 scripts/analyze_comparison.py ${FILE_INPUT}.csv ${FILE_DIRETTA}.csv"
+echo "DONE. Copy both files to your workstation (it needs tshark), then run:"
+echo "python3 scripts/analyze_comparison.py ${FILE_INPUT}.pcap ${FILE_DIRETTA}.pcap"
