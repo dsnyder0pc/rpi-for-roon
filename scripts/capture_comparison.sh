@@ -1,62 +1,117 @@
 #!/bin/bash
+#
+# Capture what arrives at the Diretta Host (RAAT or SlimProto) and what leaves
+# it for the Target (Diretta), at the same time and on the same clock.
+#
+# Usage: ./capture_comparison.sh [-s auto|raat|slimproto] [-d seconds]
+#
+#   -s  Which player to capture. "auto" (default) looks at which program has
+#       the ALSA device open, so start the music first.
+#   -d  Capture length in seconds (default 60).
+#
+# Environment overrides: ROON_CORE_IP, LMS_IP
 
-# --- CONFIGURATION (Automated) ---
+# --- CONFIGURATION ---
+ROON_CORE_IP="${ROON_CORE_IP:-172.16.8.8}"
+LMS_IP="${LMS_IP:-}"          # empty: read from the player's live connection
+SLIMPROTO_PORT=3483           # control channel; the audio itself is HTTP
+DURATION=60
+SOURCE="auto"
 
-# 1. Identify Diretta Interface (Output/Target)
-#    We assume 'end0' is always the P2P link.
-if [ -d "/sys/class/net/end0" ]; then
-    IFACE_TARGET="end0"
-else
-    echo "❌ Error: Diretta interface 'end0' not found."
+while getopts "s:d:h" opt; do
+    case "$opt" in
+        s) SOURCE="$OPTARG" ;;
+        d) DURATION="$OPTARG" ;;
+        *) echo "Usage: $0 [-s auto|raat|slimproto] [-d seconds]"; exit 1 ;;
+    esac
+done
+
+if ! [[ "$DURATION" =~ ^[1-9][0-9]*$ ]]; then
+    echo "❌ Error: duration must be a whole number of seconds."
     exit 1
 fi
 
-# 2. Identify LAN Interface (Input/RAAT)
+# 1. Identify Diretta Interface (Output/Target)
+#    We assume 'end0' is always the P2P link.
+IFACE_TARGET="end0"
+if [ ! -d "/sys/class/net/${IFACE_TARGET}" ]; then
+    echo "❌ Error: Diretta interface '${IFACE_TARGET}' not found."
+    exit 1
+fi
+
+# 2. Identify LAN Interface (Input)
 #    We find the interface holding the default route to the internet/LAN.
-IFACE_LAN=$(ip route | grep default | awk '{print $5}' | head -n1)
+IFACE_LAN=$(ip route | awk '/^default/ {print $5; exit}')
 if [ -z "$IFACE_LAN" ]; then
     echo "❌ Error: No default uplink found for LAN traffic."
     exit 1
 fi
 
-# 3. Roon Core IP
-#    (Keep this matched to your setup, but we check reachability below)
-ROON_CORE_IP="172.16.8.8"
+# 3. Identify the player: the program that holds the ALSA device open.
+active_player() {
+    local status pid
+    for status in /proc/asound/card*/pcm*p/sub*/status; do
+        pid=$(awk '/^owner_pid/ {print $3}' "$status" 2>/dev/null)
+        [ -n "$pid" ] && tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null
+    done
+}
 
-# 4. Duration
-DURATION=60
-
-# --- Validation ---
-echo "--- Configuration Detected ---"
-echo " LAN Interface:    ${IFACE_LAN} (RAAT Input)"
-echo " Target Interface: ${IFACE_TARGET} (Diretta Output)"
-echo " Roon Core IP:     ${ROON_CORE_IP}"
-echo "------------------------------"
-
-# Verify Roon Core is reachable
-if ! ping -c 1 -W 1 "${ROON_CORE_IP}" &> /dev/null; then
-    echo "⚠️  WARNING: Roon Core (${ROON_CORE_IP}) is not reachable!"
-    echo "    Check the IP in the script or ensure Roon is on."
-    echo "    (Press Ctrl+C to abort, or wait 5s to proceed anyway)"
-    sleep 5
+if [ "$SOURCE" = "auto" ]; then
+    case "$(active_player)" in
+        *squeezelite*) SOURCE="slimproto" ;;
+        *RAATServer*)  SOURCE="raat" ;;
+        *)
+            echo "❌ Error: no known player has the ALSA device open."
+            echo "   Start the music first, or name the source with -s."
+            exit 1
+            ;;
+    esac
 fi
 
-# ---------------------
+# 4. Identify the server that feeds that player.
+case "$SOURCE" in
+    raat)
+        SERVER_IP="$ROON_CORE_IP"
+        ;;
+    slimproto)
+        # The control connection stays up for as long as the player is running,
+        # so its far end is the server, whichever port the audio comes from.
+        if [ -z "$LMS_IP" ]; then
+            LMS_IP=$(ss -Htn state established "dport = :${SLIMPROTO_PORT}" |
+                awk '{sub(/:[0-9]+$/, "", $4); print $4; exit}')
+        fi
+        SERVER_IP="$LMS_IP"
+        if [ -z "$SERVER_IP" ]; then
+            echo "❌ Error: no SlimProto connection found. Is the player running?"
+            echo "   You can name the server with LMS_IP=<address>."
+            exit 1
+        fi
+        ;;
+    *)
+        echo "❌ Error: unknown source '${SOURCE}' (use auto, raat or slimproto)."
+        exit 1
+        ;;
+esac
 
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
-FILE_RAAT="raat_input_${TIMESTAMP}"
+FILE_INPUT="${SOURCE}_input_${TIMESTAMP}"
 FILE_DIRETTA="diretta_output_${TIMESTAMP}"
 
 echo "======================================================="
 echo "   Diretta Host: Input vs. Output Traffic Capture"
 echo "======================================================="
-echo "Configured Roon Core IP: ${ROON_CORE_IP}"
-echo "Capture Duration:        ${DURATION} seconds"
+echo " Source:           ${SOURCE} from ${SERVER_IP}"
+echo " LAN Interface:    ${IFACE_LAN} (input)"
+echo " Target Interface: ${IFACE_TARGET} (Diretta output)"
+echo " Duration:         ${DURATION} seconds"
+echo " ALSA stream:      $(awk '/^(format|rate|channels|period_size|buffer_size)/ {printf "%s %s  ", $1, $2}' \
+    /proc/asound/card*/pcm*p/sub*/hw_params 2>/dev/null)"
 echo "-------------------------------------------------------"
 
-until sudo id; do
-    echo "try again"
-done
+if ! sudo true; then
+    echo "❌ Error: this script needs sudo to capture packets."
+    exit 1
+fi
 
 # Verify dependencies (Audiolinux/Arch and Debian/Ubuntu support)
 for cmd in tcpdump tshark; do
@@ -73,46 +128,46 @@ for cmd in tcpdump tshark; do
     fi
 done
 
-# Start RAAT Capture (Background)
-# Filters for traffic TO/FROM the Roon Core only.
-echo "▶️  Starting RAAT Capture on ${IFACE_LAN}..."
-timeout "${DURATION}" sudo tcpdump -i "${IFACE_LAN}" -n host "${ROON_CORE_IP}" -w "${FILE_RAAT}.pcap" &
-PID_RAAT=$!
+# -s 128: headers only. At 192 kHz a full capture writes 3 MB/s to the card.
+# -B 8192: 8 MB kernel buffer, so a burst is not dropped while tcpdump writes.
+TCPDUMP_OPTS=(-n -s 128 -B 8192)
+if tcpdump -h 2>&1 | grep -q -- '--time-stamp-precision'; then
+    TCPDUMP_OPTS+=(--time-stamp-precision=nano)
+fi
 
-# Start Diretta Capture (Background)
-# Captures everything on the point-to-point link (except SSH).
-echo "▶️  Starting Diretta Capture on ${IFACE_TARGET}..."
-timeout "${DURATION}" sudo tcpdump -i "${IFACE_TARGET}" -n not port 22 -w "${FILE_DIRETTA}.pcap" &
+echo "▶️  Capturing both interfaces for ${DURATION}s. Keep the music playing..."
+sudo timeout "${DURATION}" tcpdump -i "${IFACE_LAN}" "${TCPDUMP_OPTS[@]}" \
+    -w "${FILE_INPUT}.pcap" "host ${SERVER_IP} and not port 22" &
+PID_INPUT=$!
+sudo timeout "${DURATION}" tcpdump -i "${IFACE_TARGET}" "${TCPDUMP_OPTS[@]}" \
+    -w "${FILE_DIRETTA}.pcap" "not port 22" &
 PID_DIRETTA=$!
+wait "${PID_INPUT}" "${PID_DIRETTA}"
 
-echo "⏳ Capturing data... Start music in Roon NOW!"
-wait "${PID_RAAT}" "${PID_DIRETTA}" 2>/dev/null
-
-echo "✅ PCAP files saved."
-echo "-------------------------------------------------------"
+echo "✅ PCAP files saved. (Check above that 0 packets were dropped by kernel.)"
 echo "⚙️  Processing to CSV for analysis..."
 
 # Ensure files are readable by the current user
-sudo chmod 644 "${FILE_RAAT}.pcap" "${FILE_DIRETTA}.pcap" 2>/dev/null || true
+sudo chmod 644 "${FILE_INPUT}.pcap" "${FILE_DIRETTA}.pcap"
 
-# Convert RAAT PCAP to CSV
-tshark -r "${FILE_RAAT}.pcap" \
-    -T fields \
-    -E header=y -E separator=, \
-    -e frame.time_relative \
-    -e frame.len \
-    > "${FILE_RAAT}.csv"
-echo "   -> ${FILE_RAAT}.csv created."
+# Both exports carry the absolute time (frame.time_epoch). The two captures
+# start a few milliseconds apart, so relative times cannot be compared.
+# occurrence=f: one value per field, so no field can add a column.
+export_csv() {
+    local name="$1"
+    shift
+    nice tshark -r "${name}.pcap" -T fields \
+        -E header=y -E separator=, -E occurrence=f \
+        -e frame.time_epoch -e frame.time_relative -e frame.len "$@" \
+        > "${name}.csv"
+    echo "   -> ${name}.csv created."
+}
 
-# Convert Diretta PCAP to CSV
-tshark -r "${FILE_DIRETTA}.pcap" \
-    -T fields \
-    -E header=y -E separator=, \
-    -e frame.time_relative \
-    -e frame.len \
-    > "${FILE_DIRETTA}.csv"
-echo "   -> ${FILE_DIRETTA}.csv created."
+export_csv "${FILE_INPUT}" -e ip.src -e tcp.srcport -e tcp.dstport \
+    -e tcp.seq -e tcp.len -e tcp.window_size \
+    -e tcp.analysis.retransmission -e tcp.analysis.zero_window
+export_csv "${FILE_DIRETTA}" -e eth.src -e eth.dst -e eth.type -e ip.proto
 
 echo "======================================================="
-echo "DONE. Please run analyze_comparison.py on the CSV files:"
-echo "python3 scripts/analyze_comparison.py ${FILE_RAAT}.csv ${FILE_DIRETTA}.csv"
+echo "DONE. Copy both CSV files to your workstation, then run:"
+echo "python3 scripts/analyze_comparison.py ${FILE_INPUT}.csv ${FILE_DIRETTA}.csv"
