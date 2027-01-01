@@ -1223,6 +1223,114 @@ sudo systemctl restart upmpdcli
 
 **Objective:** Abilita il protocollo di streaming SlimProto per l'integrazione con Lyrion Media Server sull'Host Diretta
 
+Squeezelite è un piccolo lettore che si collega al vostro Lyrion Media Server (LMS) e riproduce verso il Target tramite il driver ALSA di Diretta. È necessario un server LMS già in funzione altrove nella vostra rete.
+
+> ---
+> ### ⚠️ Nota sulla topologia: Eseguire solo sull'Host
+>
+> Eseguite tutti i passaggi di questa sezione sul **Diretta Host**. Il Diretta Target non richiede modifiche per la riproduzione con LMS.
+>
+> ---
+
+### Passaggio 1: Installare Squeezelite
+
+1. Accedete al **Diretta Host** tramite SSH ed eseguite:
+   ```bash
+   menu
+   ```
+2. Selezionate **INSTALL/UPDATE menu**.
+3. Selezionate **INSTALL/UPDATE Squeezelite**. L'operazione può richiedere alcuni minuti.
+4. Uscite dal sistema di menu per tornare al terminale.
+
+### Passaggio 2: Configurare Squeezelite
+
+1. Impostate l'indirizzo IP del vostro server LMS e il nome che volete dare al lettore. Modificate entrambi i valori in base al vostro sistema prima di eseguire questi comandi:
+   ```bash
+   LMS_IP="192.168.1.50"
+   PLAYER_NAME="Diretta"
+   ```
+
+2. Nella stessa sessione del terminale, scrivete il file di configurazione. Il file originale viene salvato come `/etc/squeezelite.conf.orig`:
+   ```bash
+   [ -f /etc/squeezelite.conf.orig ] || sudo cp /etc/squeezelite.conf /etc/squeezelite.conf.orig
+   cat <<EOT | sudo tee /etc/squeezelite.conf
+   OPTIONS="-C 5"
+   NAME="-n '${PLAYER_NAME}'"
+   MAC=""
+   PRIORITY=""
+   MAX_RATE=""
+   AUDIO_DEV="-o hw:0,0"
+   BUFFER=""
+   CODEC="-D :u32be"
+   ALSA_PARAMS="-a 100:32::0"
+   VOLUME=""
+   LOG_FILE="-f /var/log/squeezelite.log"
+   LOG_LEVEL="-d output=info"
+   UPSAMPLE=""
+   DOP=""
+   VISULIZER=""
+   SERVER_IP="-s ${LMS_IP}"
+   EOT
+   ```
+
+A cosa servono le impostazioni principali:
+
+| Impostazione | Scopo |
+| :--- | :--- |
+| `-o hw:0,0` | Riproduce direttamente sulla scheda audio Diretta. |
+| `-a 100:32::0` | Usa impostazioni del buffer che funzionano con il driver Diretta. I valori predefiniti di Squeezelite non funzionano. |
+| `-D :u32be` | Invia il DSD nel suo formato nativo. Se il vostro DAC non supporta il DSD nativo, usate `CODEC=""`. |
+| `-C 5` | Rilascia la scheda audio 5 secondi dopo la fine della riproduzione. |
+
+### Passaggio 3: Riavviare Squeezelite automaticamente
+
+Dopo un riavvio, Squeezelite può partire prima che la scheda audio Diretta sia pronta. In tal caso si chiude e, per impostazione predefinita, resta spento finché qualcuno non lo avvia manualmente. Questo file indica al sistema di riprovare ogni 3 secondi:
+
+```bash
+sudo mkdir -p /etc/systemd/system/squeezelite.service.d
+cat <<'EOT' | sudo tee /etc/systemd/system/squeezelite.service.d/restart.conf
+[Unit]
+After=diretta_alsa.service
+StartLimitIntervalSec=0
+
+[Service]
+Restart=on-failure
+RestartSec=3
+EOT
+sudo systemctl daemon-reload
+```
+
+### Passaggio 4: Abilitare Squeezelite e riavviare
+
+1. Verificate se Squeezelite è già abilitato:
+   ```bash
+   systemctl is-enabled squeezelite
+   ```
+2. Se la risposta non è `enabled`, eseguite `menu`, selezionate **Audio menu** e poi **SQUEEZELITE enable/disable**. Questa voce alterna tra attivo e disattivo, quindi selezionatela una sola volta. Poi uscite al terminale.
+3. Se avete già completato l'[Appendice 6](#19-appendice-6-ottimizzazione-delle-prestazioni-in-tempo-reale-opzionale), l'abilitazione di Squeezelite può riattivare il timer legacy `rtapp`. Disattivatelo di nuovo:
+   ```bash
+   sudo systemctl disable --now rtapp.timer
+   ```
+4. Riavviate l'Host:
+   ```bash
+   sudo sync && sudo reboot
+   ```
+
+> ---
+> ### ✅ Punto di controllo: Verificare il funzionamento di LMS
+>
+> Attendete circa un minuto dopo il riavvio, poi aprite LMS. Il lettore dovrebbe comparire nell'elenco con il nome che avete scelto. Selezionatelo e riproducete un po' di musica. Per una riproduzione bit-perfect, impostate in LMS il controllo del volume del lettore su un livello di uscita fisso del 100%.
+>
+> Se il lettore non compare, verificate che Squeezelite sia in esecuzione e consultate il suo registro:
+> ```bash
+> systemctl status squeezelite --no-pager
+> tail -20 /var/log/squeezelite.log
+> ```
+>
+> Questo è un buon momento per tornare all'[**Appendice 5**](#18-appendice-5-verifiche-dello-stato-del-sistema) ed eseguire il comando universale di **Verifica dello Stato del Sistema** sia sull'Host che sul Target.
+>
+> ---
+
 ---
 
 ## 13. Opzione di integrazione AES

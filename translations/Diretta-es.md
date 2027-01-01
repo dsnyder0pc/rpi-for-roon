@@ -1221,7 +1221,115 @@ sudo systemctl restart upmpdcli
 
 ## 12. Opción de integración de LMS
 
-**Objective:** Habilite el protocolo de transmissão SlimProto para la integración con Lyrion Media Server en el Host Diretta
+**Objective:** Habilite el protocolo de transmisión SlimProto para la integración con Lyrion Media Server en el Host Diretta
+
+Squeezelite es un pequeño reproductor que se conecta a su Lyrion Media Server (LMS) y reproduce a través del controlador ALSA de Diretta hacia el Target. Necesita un servidor LMS que ya esté funcionando en otro equipo de su red.
+
+> ---
+> ### ⚠️ Nota de topología: Realizar solo en el Host
+>
+> Realice todos los pasos de esta sección en el **Diretta Host**. El Diretta Target no necesita ningún cambio para la reproducción con LMS.
+>
+> ---
+
+### Paso 1: Instalar Squeezelite
+
+1. Inicie sesión en el **Diretta Host** por SSH y ejecute:
+   ```bash
+   menu
+   ```
+2. Seleccione **INSTALL/UPDATE menu**.
+3. Seleccione **INSTALL/UPDATE Squeezelite**. Esto puede tardar unos minutos.
+4. Salga del sistema de menús para regresar al terminal.
+
+### Paso 2: Configurar Squeezelite
+
+1. Indique la dirección IP de su servidor LMS y el nombre que desea para el reproductor. Cambie ambos valores según su sistema antes de ejecutar estos comandos:
+   ```bash
+   LMS_IP="192.168.1.50"
+   PLAYER_NAME="Diretta"
+   ```
+
+2. En la misma sesión del terminal, escriba el archivo de configuración. Su archivo original se guarda como `/etc/squeezelite.conf.orig`:
+   ```bash
+   [ -f /etc/squeezelite.conf.orig ] || sudo cp /etc/squeezelite.conf /etc/squeezelite.conf.orig
+   cat <<EOT | sudo tee /etc/squeezelite.conf
+   OPTIONS="-C 5"
+   NAME="-n '${PLAYER_NAME}'"
+   MAC=""
+   PRIORITY=""
+   MAX_RATE=""
+   AUDIO_DEV="-o hw:0,0"
+   BUFFER=""
+   CODEC="-D :u32be"
+   ALSA_PARAMS="-a 100:32::0"
+   VOLUME=""
+   LOG_FILE="-f /var/log/squeezelite.log"
+   LOG_LEVEL="-d output=info"
+   UPSAMPLE=""
+   DOP=""
+   VISULIZER=""
+   SERVER_IP="-s ${LMS_IP}"
+   EOT
+   ```
+
+Función de los ajustes principales:
+
+| Ajuste | Función |
+| :--- | :--- |
+| `-o hw:0,0` | Reproduce directamente en la tarjeta de sonido Diretta. |
+| `-a 100:32::0` | Usa ajustes de búfer que funcionan con el controlador Diretta. Los valores predeterminados de Squeezelite no funcionan. |
+| `-D :u32be` | Envía DSD en su formato nativo. Si su DAC no admite DSD nativo, use `CODEC=""`. |
+| `-C 5` | Libera la tarjeta de sonido 5 segundos después de detener la reproducción. |
+
+### Paso 3: Reiniciar Squeezelite automáticamente
+
+Después de un reinicio, Squeezelite puede arrancar antes de que la tarjeta de sonido Diretta esté lista. En ese caso se cierra y, de forma predeterminada, permanece apagado hasta que alguien lo inicia manualmente. Este archivo indica al sistema que lo siga intentando cada 3 segundos:
+
+```bash
+sudo mkdir -p /etc/systemd/system/squeezelite.service.d
+cat <<'EOT' | sudo tee /etc/systemd/system/squeezelite.service.d/restart.conf
+[Unit]
+After=diretta_alsa.service
+StartLimitIntervalSec=0
+
+[Service]
+Restart=on-failure
+RestartSec=3
+EOT
+sudo systemctl daemon-reload
+```
+
+### Paso 4: Habilitar Squeezelite y reiniciar
+
+1. Compruebe si Squeezelite ya está habilitado:
+   ```bash
+   systemctl is-enabled squeezelite
+   ```
+2. Si la respuesta no es `enabled`, ejecute `menu`, seleccione **Audio menu** y luego **SQUEEZELITE enable/disable**. Esta opción alterna entre activado y desactivado, así que selecciónela una sola vez. Después, salga al terminal.
+3. Si ya ha completado el [Apéndice 6](#19-apéndice-6-ajuste-de-rendimiento-en-tiempo-real-opcional), habilitar Squeezelite puede volver a activar el temporizador heredado `rtapp`. Desactívelo de nuevo:
+   ```bash
+   sudo systemctl disable --now rtapp.timer
+   ```
+4. Reinicie el Host:
+   ```bash
+   sudo sync && sudo reboot
+   ```
+
+> ---
+> ### ✅ Punto de control: Verificar el funcionamiento de LMS
+>
+> Espere aproximadamente un minuto después del reinicio y abra LMS. Su reproductor debería aparecer en la lista con el nombre que eligió. Selecciónelo y reproduzca algo de música. Para una reproducción bit-perfect, configure en LMS el control de volumen del reproductor con un nivel de salida fijo del 100 %.
+>
+> Si el reproductor no aparece, compruebe que Squeezelite esté en ejecución y consulte su registro:
+> ```bash
+> systemctl status squeezelite --no-pager
+> tail -20 /var/log/squeezelite.log
+> ```
+>
+> Ahora es un buen momento para regresar al [**Apéndice 5**](#18-apéndice-5-comprobaciones-de-estado-del-sistema) y ejecutar el comando universal **System Health Check** (Comprobación de estado del sistema) tanto en el Host como en el Target.
+>
+> ---
 
 ---
 

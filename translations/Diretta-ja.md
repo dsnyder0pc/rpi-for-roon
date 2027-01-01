@@ -1223,6 +1223,114 @@ sudo systemctl restart upmpdcli
 
 **Objective:** Diretta HostでLyrion Media Serverと統合するためのSlimProtoストリーミングプロトコルを有効にします
 
+Squeezeliteは、Lyrion Media Server（LMS）に接続し、Diretta ALSAドライバーを介してターゲットへ再生する小型のプレーヤーです。ネットワーク上の別の機器で、LMSサーバーがすでに動作している必要があります。
+
+> ---
+> ### ⚠️ トポロジーに関する注意: ホスト側でのみ実行してください
+>
+> このセクションの手順は、すべて**Diretta ホスト**上で実行してください。LMS再生のためにDiretta ターゲットを変更する必要はありません。
+>
+> ---
+
+### ステップ 1: Squeezeliteのインストール
+
+1. SSHで**Diretta ホスト**にログインし、次を実行します：
+   ```bash
+   menu
+   ```
+2. **INSTALL/UPDATE menu**を選択します。
+3. **INSTALL/UPDATE Squeezelite**を選択します。完了まで数分かかることがあります。
+4. メニューシステムを終了してターミナルに戻ります。
+
+### ステップ 2: Squeezeliteの設定
+
+1. LMSサーバーのIPアドレスと、プレーヤーに付ける名前を設定します。コマンドを実行する前に、両方の値をご自身の環境に合わせて変更してください：
+   ```bash
+   LMS_IP="192.168.1.50"
+   PLAYER_NAME="Diretta"
+   ```
+
+2. 同じターミナルセッションで、設定ファイルを書き込みます。元のファイルは`/etc/squeezelite.conf.orig`として保存されます：
+   ```bash
+   [ -f /etc/squeezelite.conf.orig ] || sudo cp /etc/squeezelite.conf /etc/squeezelite.conf.orig
+   cat <<EOT | sudo tee /etc/squeezelite.conf
+   OPTIONS="-C 5"
+   NAME="-n '${PLAYER_NAME}'"
+   MAC=""
+   PRIORITY=""
+   MAX_RATE=""
+   AUDIO_DEV="-o hw:0,0"
+   BUFFER=""
+   CODEC="-D :u32be"
+   ALSA_PARAMS="-a 100:32::0"
+   VOLUME=""
+   LOG_FILE="-f /var/log/squeezelite.log"
+   LOG_LEVEL="-d output=info"
+   UPSAMPLE=""
+   DOP=""
+   VISULIZER=""
+   SERVER_IP="-s ${LMS_IP}"
+   EOT
+   ```
+
+主な設定の役割：
+
+| 設定 | 役割 |
+| :--- | :--- |
+| `-o hw:0,0` | Direttaサウンドカードに直接出力します。 |
+| `-a 100:32::0` | Direttaドライバーで動作するバッファ設定を使用します。Squeezeliteのデフォルト値では動作しません。 |
+| `-D :u32be` | DSDをネイティブ形式で送信します。お使いのDACがネイティブDSDに対応していない場合は、`CODEC=""`を使用してください。 |
+| `-C 5` | 再生停止の5秒後にサウンドカードを解放します。 |
+
+### ステップ 3: Squeezeliteの自動再起動
+
+再起動後、Direttaサウンドカードの準備が整う前にSqueezeliteが起動することがあります。その場合、Squeezeliteは終了し、デフォルトでは誰かが手動で起動するまで停止したままになります。次のファイルにより、システムは3秒ごとに起動を再試行します：
+
+```bash
+sudo mkdir -p /etc/systemd/system/squeezelite.service.d
+cat <<'EOT' | sudo tee /etc/systemd/system/squeezelite.service.d/restart.conf
+[Unit]
+After=diretta_alsa.service
+StartLimitIntervalSec=0
+
+[Service]
+Restart=on-failure
+RestartSec=3
+EOT
+sudo systemctl daemon-reload
+```
+
+### ステップ 4: Squeezeliteの有効化と再起動
+
+1. Squeezeliteがすでに有効になっているか確認します：
+   ```bash
+   systemctl is-enabled squeezelite
+   ```
+2. 結果が`enabled`でない場合は、`menu`を実行し、**Audio menu**、続いて**SQUEEZELITE enable/disable**を選択します。この項目は選択するたびに有効と無効が切り替わるため、1回だけ選択してください。その後、ターミナルに戻ります。
+3. すでに[付録 6](#19-付録-6オプションのリアルタイムパフォーマンスチューニング)を完了している場合、Squeezeliteを有効にすると、従来の`rtapp`タイマーが再び有効になることがあります。もう一度無効にしてください：
+   ```bash
+   sudo systemctl disable --now rtapp.timer
+   ```
+4. ホストを再起動します：
+   ```bash
+   sudo sync && sudo reboot
+   ```
+
+> ---
+> ### ✅ チェックポイント: LMS 動作の確認
+>
+> 再起動後、1分ほど待ってからLMSを開きます。設定した名前のプレーヤーが一覧に表示されるはずです。プレーヤーを選択して音楽を再生してください。ビットパーフェクト再生を行うには、LMSでプレーヤーの音量調整を100%の固定出力レベルに設定します。
+>
+> プレーヤーが表示されない場合は、Squeezeliteが動作していることを確認し、ログを調べてください：
+> ```bash
+> systemctl status squeezelite --no-pager
+> tail -20 /var/log/squeezelite.log
+> ```
+>
+> ここで[**付録 5**](#18-付録-5システムヘルスチェック)に戻り、ホストとターゲットの両方で共通の**System Health Check**（システムヘルスチェック）コマンドを実行することをお勧めします。
+>
+> ---
+
 ---
 
 ## 13. AES統合オプション
