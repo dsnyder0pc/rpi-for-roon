@@ -291,6 +291,22 @@ if [ -d "/opt/diretta-alsa" ]; then
     else
         echo "   - ⚠️  Warning: Isolated config file not found at $ISO_CONF"
     fi
+
+    # Squeezelite is not in the image, and this does nothing until someone
+    # installs it. It exits if it starts before the Diretta card is ready, and
+    # without this it stays off. Same file as Section 12, Step 3 of the guide.
+    SQUEEZE_DROPIN="/etc/systemd/system/squeezelite.service.d/restart.conf"
+    mkdir -p "${SQUEEZE_DROPIN%/*}"
+    cat > "$SQUEEZE_DROPIN" <<'EOT'
+[Unit]
+After=diretta_alsa.service
+StartLimitIntervalSec=0
+
+[Service]
+Restart=on-failure
+RestartSec=3
+EOT
+    echo "   - Squeezelite restart settings written to $SQUEEZE_DROPIN"
 fi
 
 echo "------------------------------------------------"

@@ -1223,6 +1223,114 @@ sudo systemctl restart upmpdcli
 
 **Objective:** Enable the SlimProto streaming protocol for integration with Lyrion Media Server on the Diretta Host
 
+Squeezelite is a small player that connects to your Lyrion Media Server (LMS) and plays through the Diretta ALSA driver to the Target. You need an LMS server already running elsewhere on your network.
+
+> ---
+> ### ⚠️ Topology Note: Perform on the Host Only
+>
+> Complete every step in this section on the **Diretta Host**. The Diretta Target needs no changes for LMS playback.
+>
+> ---
+
+### Step 1: Install Squeezelite
+
+1. Log in to the **Diretta Host** using SSH and run:
+   ```bash
+   menu
+   ```
+2. Select **INSTALL/UPDATE menu**.
+3. Select **INSTALL/UPDATE Squeezelite**. This may take a few minutes.
+4. Exit the menu system to return to the terminal.
+
+### Step 2: Configure Squeezelite
+
+1. Set the IP address of your LMS server and the name you want the player to have. Change both values to suit your system before you run these commands:
+   ```bash
+   LMS_IP="192.168.1.50"
+   PLAYER_NAME="Diretta"
+   ```
+
+2. In the same terminal session, write the configuration file. Your original file is saved as `/etc/squeezelite.conf.orig`:
+   ```bash
+   [ -f /etc/squeezelite.conf.orig ] || sudo cp /etc/squeezelite.conf /etc/squeezelite.conf.orig
+   cat <<EOT | sudo tee /etc/squeezelite.conf
+   OPTIONS="-C 5"
+   NAME="-n '${PLAYER_NAME}'"
+   MAC=""
+   PRIORITY=""
+   MAX_RATE=""
+   AUDIO_DEV="-o hw:0,0"
+   BUFFER=""
+   CODEC="-D :u32be"
+   ALSA_PARAMS="-a 100:32::0"
+   VOLUME=""
+   LOG_FILE="-f /var/log/squeezelite.log"
+   LOG_LEVEL="-d output=info"
+   UPSAMPLE=""
+   DOP=""
+   VISULIZER=""
+   SERVER_IP="-s ${LMS_IP}"
+   EOT
+   ```
+
+What the main settings do:
+
+| Setting | Purpose |
+| :--- | :--- |
+| `-o hw:0,0` | Plays directly to the Diretta sound card. |
+| `-a 100:32::0` | Uses buffer settings that work with the Diretta driver. Squeezelite's own defaults do not. |
+| `-D :u32be` | Sends DSD in its native format. If your DAC doesn't support native DSD, use `CODEC=""`. |
+| `-C 5` | Releases the sound card 5 seconds after playback stops. |
+
+### Step 3: Restart Squeezelite Automatically
+
+After a reboot, Squeezelite can start before the Diretta sound card is ready. It then exits and, by default, stays off until someone starts it by hand. This file tells the system to keep trying every 3 seconds:
+
+```bash
+sudo mkdir -p /etc/systemd/system/squeezelite.service.d
+cat <<'EOT' | sudo tee /etc/systemd/system/squeezelite.service.d/restart.conf
+[Unit]
+After=diretta_alsa.service
+StartLimitIntervalSec=0
+
+[Service]
+Restart=on-failure
+RestartSec=3
+EOT
+sudo systemctl daemon-reload
+```
+
+### Step 4: Enable Squeezelite and Reboot
+
+1. Check whether Squeezelite is already enabled:
+   ```bash
+   systemctl is-enabled squeezelite
+   ```
+2. If the answer isn't `enabled`, run `menu`, select **Audio menu**, then **SQUEEZELITE enable/disable**. This entry is a toggle, so select it only once. Then exit to the terminal.
+3. If you have already completed [Appendix 6](#19-appendix-6-optional-realtime-performance-tuning), enabling Squeezelite can turn the legacy `rtapp` timer back on. Turn it off again:
+   ```bash
+   sudo systemctl disable --now rtapp.timer
+   ```
+4. Reboot the Host:
+   ```bash
+   sudo sync && sudo reboot
+   ```
+
+> ---
+> ### ✅ Checkpoint: Verify LMS Operation
+>
+> Wait about a minute after the reboot, then open LMS. Your player should appear in the list under the name you chose. Select it and play some music. For bit-perfect playback, set the player's volume control in LMS to a fixed 100% output level.
+>
+> If the player doesn't appear, check that Squeezelite is running and look at its log:
+> ```bash
+> systemctl status squeezelite --no-pager
+> tail -20 /var/log/squeezelite.log
+> ```
+>
+> Now is a good time to return to [**Appendix 5**](#18-appendix-5-system-health-checks) and run the universal **System Health Check** command on both the Host and the Target.
+>
+> ---
+
 ---
 
 ## 13. AES Integration Option

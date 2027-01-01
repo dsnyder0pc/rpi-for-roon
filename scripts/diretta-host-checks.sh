@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Diretta Host QA Check Script v1.31.0
+# Diretta Host QA Check Script v1.32.0
 # (Step-granular fixes for stale files + re-run summary for everything else)
 #
 
@@ -477,6 +477,35 @@ run_step10_checks() {
     check "UPMPDCLI network interface is configured" "grep -q '^upnpiface = ' /etc/upmpdcli.conf"
 }
 
+# Squeezelite exits when the Diretta card does not exist yet, which happens on
+# some boots because diretta_alsa.service counts as started before its card
+# appears. Without a restart policy the player then stays off until someone
+# starts it by hand. Seen on office 2026-12-28 and 2027-01-01.
+run_step12_checks() {
+    header "Step 12" "Optional: LMS Integration"
+    check "'squeezelite' is installed" "pacman -Q squeezelite || pacman -Q squeezelite-git"
+    # start, not restart: it brings back a player that has already given up and
+    # leaves one that is playing alone.
+    check "Squeezelite restarts if the Diretta card is not ready" \
+        "systemctl show squeezelite.service -p Restart --value | grep -qE '^(on-failure|always)$'" \
+        "sudo mkdir -p /etc/systemd/system/squeezelite.service.d
+cat <<'EOT' | sudo tee /etc/systemd/system/squeezelite.service.d/restart.conf
+[Unit]
+After=diretta_alsa.service
+StartLimitIntervalSec=0
+
+[Service]
+Restart=on-failure
+RestartSec=3
+EOT
+sudo systemctl daemon-reload
+sudo systemctl start squeezelite.service"
+    check "'squeezelite' service is active" "systemctl is-active squeezelite.service" \
+        "sudo systemctl start squeezelite.service
+systemctl status squeezelite.service --no-pager"
+    check "Squeezelite plays to the Diretta card ('hw:0,0')" "grep -q '^AUDIO_DEV=\"-o hw:0,0\"' /etc/squeezelite.conf"
+}
+
 # --- Main Script ---
 if [ "$EUID" -ne 0 ]; then echo -e "${C_RED}Please run this script with sudo or as root.${C_RESET}"; exit 1; fi
 echo -e "${C_BOLD}Starting Diretta Host Configuration Quality Assurance Check...${C_RESET}"
@@ -602,6 +631,7 @@ check "pacman.conf ignores 'diretta-alsa-dkms'" "grep -Pq '^IgnorePkg\s*=\s*.*di
 # --- Optional Step & Appendix Checks ---
 check_optional_section "pacman -Q roonbridge" "run_step9_checks" "Step 9 (Roon Integration)"
 check_optional_section "systemctl is-enabled upmpdcli.service 2>/dev/null" "run_step10_checks" "Step 10 (UPnP Integration)"
+check_optional_section "systemctl is-enabled squeezelite.service" "run_step12_checks" "Step 12 (LMS Integration)"
 check_optional_section "pacman -Q argonone-c-git" "run_appendix1_checks" "Appendix 1 (Argon ONE Fan)"
 check_optional_section "[ -d /home/audiolinux/roon-ir-remote ]" "run_appendix2_checks" "Appendix 2 (IR Remote)"
 check_optional_section "[ -d /home/audiolinux/purist-mode-webui ]" "run_appendix4_checks" "Appendix 4 (Web UI)"
